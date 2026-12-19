@@ -88,14 +88,6 @@ final List<Tool> allTools = [
     keywords: ['exif', 'metadata', 'privacy', 'gps', 'location', 'remove', 'strip', 'clean'],
     run: runStripMetadata,
   ),
-  const Tool(
-    id: 'video_to_audio',
-    title: 'Video to audio',
-    subtitle: 'Extract the sound',
-    icon: Icons.audiotrack_outlined,
-    category: ToolCategory.convert,
-    keywords: ['mp3', 'mp4', 'music', 'extract'],
-  ),
   Tool(
     id: 'pdf_watermark',
     title: 'Watermark PDF',

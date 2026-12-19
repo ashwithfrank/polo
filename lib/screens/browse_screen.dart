@@ -1,3 +1,4 @@
+import '../widgets/extract_zip.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -232,8 +233,9 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
       await _zipTapMenu(item);
       return;
     }
-    final deleted = await openFile(context, item);
-    if (deleted.isNotEmpty && mounted) await _load(_path, showSpinner: false);
+    await openFile(context, item);
+    // A file may have been deleted or edited (its size and date change).
+    if (mounted) await _load(_path, showSpinner: false);
   }
 
   void _toast(String message) {
@@ -487,11 +489,8 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
     ExtractResult? result;
     String? error;
     try {
-      result = await runWithProgress(
-        context,
-        'Extracting ${item.name}…',
-        () => _archive.extractZip(item),
-      );
+      result = await extractZipAsking(context, item);
+      if (result == null) return; // cancelled
     } catch (_) {
       error = "Couldn't extract this ZIP. It may be damaged or password protected.";
     }
@@ -507,7 +506,7 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
     final extracted = result;
     showPoloMessage(
       context,
-      'Extracted ${extracted.fileCount} ${extracted.fileCount == 1 ? 'file' : 'files'} to ${extracted.folderName}',
+      describeExtract(extracted),
       actionLabel: 'Open',
       onAction: () => _load(extracted.folderPath),
     );

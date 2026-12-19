@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../models/file_item.dart';
+import '../../widgets/markdown_view.dart';
 import '../../widgets/open_external.dart';
 
 const _maxBytes = 300 * 1024;
@@ -39,9 +40,12 @@ Future<_Loaded?> _load(String path) async {
 }
 
 class TextPage extends StatefulWidget {
-  const TextPage({super.key, required this.item});
+  const TextPage({super.key, required this.item, this.showSource = false});
 
   final FileItem item;
+
+  /// For Markdown files: show the plain text instead of the formatted page.
+  final bool showSource;
 
   @override
   State<TextPage> createState() => _TextPageState();
@@ -79,6 +83,13 @@ class _TextPageState extends State<TextPage> {
                 ],
               ),
             ),
+          );
+        }
+
+        if (widget.item.extension == 'md' && !widget.showSource) {
+          final text = data.chunks.join('\n');
+          return MarkdownView(
+            text: data.truncated ? '$text\n\n---\n\n*Showing the first ${_maxBytes ~/ 1024} KB. Open with another app to see the rest.*' : text,
           );
         }
 

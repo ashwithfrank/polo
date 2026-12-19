@@ -27,8 +27,8 @@ class FileItem {
     if (isDirectory) return FileKind.folder;
     return switch (extension) {
       'jpg' || 'jpeg' || 'png' || 'gif' || 'webp' || 'bmp' || 'heic' => FileKind.image,
-      'mp4' || 'mkv' || 'avi' || 'mov' || 'webm' || '3gp' => FileKind.video,
-      'mp3' || 'wav' || 'm4a' || 'aac' || 'flac' || 'ogg' => FileKind.audio,
+      'mp4' || 'mkv' || 'avi' || 'mov' || 'webm' || '3gp' || 'm4v' || 'mpg' || 'mpeg' || 'wmv' || 'flv' => FileKind.video,
+      'mp3' || 'wav' || 'm4a' || 'aac' || 'flac' || 'ogg' || 'opus' || 'wma' || 'amr' => FileKind.audio,
       'pdf' => FileKind.pdf,
       'doc' || 'docx' || 'txt' || 'xls' || 'xlsx' || 'ppt' || 'pptx' || 'csv' || 'md' => FileKind.document,
       'zip' || 'rar' || '7z' || 'tar' || 'gz' => FileKind.archive,

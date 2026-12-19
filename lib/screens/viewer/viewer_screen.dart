@@ -59,6 +59,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
   /// Changes after the text editor saves, so the text view reloads.
   int _textVersion = 0;
 
+  /// For Markdown files: show the plain text instead of the formatted page.
+  bool _mdSource = false;
+
   /// Whether the top bar and the system bars are showing. Images and videos
   /// hide them so the picture fills the whole screen.
   bool _chrome = true;
@@ -136,7 +139,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
     }
     if (item.kind == FileKind.audio) return AudioPage(key: ValueKey(item.path), item: item);
     if (item.kind == FileKind.pdf) return PdfPage(key: ValueKey(item.path), item: item, onControlsChanged: _setChrome);
-    return TextPage(key: ValueKey('${item.path}#$_textVersion'), item: item);
+    return TextPage(key: ValueKey('${item.path}#$_textVersion#$_mdSource'), item: item, showSource: _mdSource);
   }
 
   @override
@@ -169,6 +172,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
       scrolledUnderElevation: 0,
       title: Text(title, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
       actions: [
+        if (item.extension == 'md')
+          IconButton(
+            tooltip: _mdSource ? 'Show formatted' : 'Show text',
+            icon: Icon(_mdSource ? Icons.article_outlined : Icons.code),
+            onPressed: () => setState(() => _mdSource = !_mdSource),
+          ),
         if (_isText(item))
           IconButton(
             tooltip: 'Edit',

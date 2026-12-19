@@ -1,6 +1,9 @@
 package com.aos.polo
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -51,6 +54,59 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // "Open with another app" for videos, music and pictures.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/open")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "view") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val path = call.argument<String>("path")
+                if (path == null) {
+                    result.error("bad_args", "No file was given", null)
+                    return@setMethodCallHandler
+                }
+                val mime = call.argument<String>("mime") ?: "*/*"
+                try {
+                    val uri = FileProvider.getUriForFile(this, "$packageName.polo.fileprovider", File(path))
+                    val view = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        clipData = ClipData.newRawUri("", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    // Don't list Polo itself as an app to open the file with.
+                    val chooser = Intent.createChooser(view, null).apply {
+                        putExtra(
+                            Intent.EXTRA_EXCLUDE_COMPONENTS,
+                            arrayOf(ComponentName(this@MainActivity, MainActivity::class.java))
+                        )
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(chooser)
+                    result.success("ok")
+                } catch (e: ActivityNotFoundException) {
+                    result.success("noapp")
+                } catch (e: Exception) {
+                    result.error("failed", e.message ?: "Couldn't open this file", null)
+                }
+            }
+
+        // The video player's rotate button. Sensor landscape follows how the
+        // phone is held, so it picks left or right by itself.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/orientation")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "set") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                requestedOrientation = when (call.argument<String>("mode")) {
+                    "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
+                result.success(null)
+            }
 
         // PDF passwords.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/pdflock")
@@ -158,7 +214,7 @@ class MainActivity : FlutterActivity() {
                     @Suppress("DEPRECATION")
                     val vibrator = if (Build.VERSION.SDK_INT >= 31) {
                         (getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
-                            as android.os.VibratorManager).defaultVibrator
+                                as android.os.VibratorManager).defaultVibrator
                     } else {
                         getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
                     }

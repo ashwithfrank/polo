@@ -195,8 +195,11 @@ class SettingsScreen extends StatelessWidget {
                 leading: const Icon(Icons.share_outlined),
                 title: const Text('Share Polo'),
                 subtitle: const Text('Tell a friend about it'),
-                onTap: () => Share.share(
-                  'Polo is a free file manager for Android with handy tools to convert, compress, scan and protect photos, PDFs and videos. It works fully offline, with no ads.\n${Engagement.playLink}',
+                onTap: () => SharePlus.instance.share(
+                  ShareParams(
+                    text:
+                        'Polo is a free file manager for Android with handy tools to convert, compress, scan and protect photos, PDFs and videos. It works fully offline, with no ads.\n${Engagement.playLink}',
+                  ),
                 ),
               ),
               ListTile(

@@ -1,3 +1,4 @@
+import 'extract_zip.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -20,7 +21,6 @@ import '../screens/pick_files_screen.dart';
 import '../screens/strip_metadata_screen.dart';
 import '../screens/text_editor_screen.dart';
 import '../screens/viewer/viewer_screen.dart';
-import '../services/archive_service.dart';
 import '../services/convert_service.dart';
 import '../services/file_service.dart';
 import '../services/image_edit_service.dart';
@@ -34,7 +34,6 @@ import 'name_dialog.dart';
 import 'open_external.dart';
 import 'open_file.dart';
 import 'polo_message.dart';
-import 'progress_dialog.dart';
 import '../screens/media_convert_screen.dart';
 import '../services/settings_controller.dart';
 import '../screens/trim_screen.dart';
@@ -366,17 +365,9 @@ Future<bool> Function(BuildContext) _rename(FileItem item) {
 Future<bool> Function(BuildContext) _extract(FileItem item) {
   return (context) async {
     try {
-      final result = await runWithProgress(
-        context,
-        'Extracting ${item.name}…',
-        () => ArchiveService(FileService()).extractZip(item),
-      );
-      if (context.mounted) {
-        showPoloMessage(
-          context,
-          'Extracted ${result.fileCount} ${result.fileCount == 1 ? 'file' : 'files'} to ${result.folderName}',
-        );
-      }
+      final result = await extractZipAsking(context, item);
+      if (result == null) return false; // cancelled
+      if (context.mounted) showPoloMessage(context, describeExtract(result));
       return true;
     } catch (_) {
       if (context.mounted) {

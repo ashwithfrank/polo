@@ -30,7 +30,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   bool _ready = false;
   bool _failed = false;
   bool _showControls = true;
-  bool _landscape = false;
   Timer? _hideTimer;
 
   // The "+10s" / "-10s" flash after a double tap.
@@ -40,6 +39,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   Offset _lastTap = Offset.zero;
   bool _warnedSeek = false;
   bool _repaired = false;
+
+  static const _orientationChannel = MethodChannel('com.aos.polo/orientation');
 
   static final _cacheDir = Directory('${Directory.systemTemp.path}/polo_video');
 
@@ -92,6 +93,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     try {
       if (_cacheDir.existsSync()) _cacheDir.deleteSync(recursive: true);
     } catch (_) {}
+    _orientationChannel.invokeMethod<void>('set', {'mode': 'auto'}).catchError((Object _) {});
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
   }
@@ -242,14 +244,26 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     });
   }
 
-  void _rotate() {
-    _landscape = !_landscape;
-    SystemChrome.setPreferredOrientations(
-      _landscape
-          ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
-          : [DeviceOrientation.portraitUp],
-    );
-    setState(() {});
+  /// Switches between portrait and landscape. The screen looks at how the
+  /// phone is turned (sensor landscape), so it picks landscape left or right
+  /// by itself and follows if the phone is turned the other way.
+  Future<void> _rotate() async {
+    final toLandscape = MediaQuery.orientationOf(context) != Orientation.landscape;
+    try {
+      await _orientationChannel.invokeMethod<void>('set', {
+        'mode': toLandscape ? 'landscape' : 'portrait',
+      });
+    } on MissingPluginException {
+      // An older build without the native part: use Flutter's own switch.
+      await SystemChrome.setPreferredOrientations(
+        toLandscape
+            ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+            : [DeviceOrientation.portraitUp],
+      );
+    } on PlatformException {
+      // Leave the screen as it is.
+    }
+    if (mounted) _scheduleHide();
   }
 
   @override

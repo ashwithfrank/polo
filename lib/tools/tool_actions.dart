@@ -40,6 +40,7 @@ import '../screens/pdf_stamp_screen.dart';
 import '../screens/zip_protect_screen.dart';
 import '../screens/zip_unlock_screen.dart';
 import '../screens/collage_screen.dart';
+import '../widgets/extract_zip.dart';
 
 // What each tool does when it is tapped. The list of tools is in
 // tools_registry.dart.
@@ -178,22 +179,27 @@ Future<void> runZipTools(BuildContext context) async {
     if (picked == null || picked.isEmpty || !context.mounted) return;
 
     var done = 0;
-    String? lastFolder;
+    ExtractResult? last;
     String? error;
-    await runWithProgress(context, 'Extracting…', () async {
-      for (final zip in picked) {
-        try {
-          final result = await service.extractZip(zip);
-          lastFolder = result.folderName;
-          done++;
-        } catch (_) {
-          error = "Couldn't extract ${zip.name}. It may be damaged or password protected.";
-        }
+    for (final zip in picked) {
+      if (!context.mounted) return;
+      try {
+        // Asks what to do if the folder already exists.
+        final result = await extractZipAsking(context, zip);
+        if (result == null) continue; // skipped by the person
+        last = result;
+        done++;
+      } catch (_) {
+        error = "Couldn't extract ${zip.name}. It may be damaged or password protected.";
       }
-    });
+    }
     if (!context.mounted) return;
-    toast(error ??
-        (done == 1 ? 'Extracted to $lastFolder' : 'Extracted $done ZIP files'));
+    final finished = last;
+    if (error != null) {
+      toast(error);
+    } else if (finished != null) {
+      toast(done == 1 ? describeExtract(finished) : 'Extracted $done ZIP files');
+    }
   }
 }
 
