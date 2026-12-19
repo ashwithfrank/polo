@@ -9,6 +9,11 @@ import 'about_screen.dart';
 import 'customize_home_screen.dart';
 import 'trash_screen.dart';
 import '../widgets/haptics.dart';
+import '../services/engagement.dart';
+import '../widgets/polo_message.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -184,6 +189,49 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const TrashScreen()),
                 ),
+              ),
+              const _Section('Help and support'),
+              ListTile(
+                leading: const Icon(Icons.share_outlined),
+                title: const Text('Share Polo'),
+                subtitle: const Text('Tell a friend about it'),
+                onTap: () => Share.share(
+                  'Polo is a free file manager for Android with handy tools to convert, compress, scan and protect photos, PDFs and videos. It works fully offline, with no ads.\n${Engagement.playLink}',
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.star_outline),
+                title: const Text('Rate Polo'),
+                subtitle: const Text('Leave an honest rating on Google Play'),
+                onTap: () async {
+                  try {
+                    await Engagement.openStoreListing();
+                  } catch (_) {
+                    if (context.mounted) showPoloMessage(context, "Couldn't open Google Play");
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.mail_outline),
+                title: const Text('Send feedback'),
+                subtitle: const Text('Found a problem or have an idea? Write to me'),
+                onTap: () async {
+                  final uri = Uri(
+                    scheme: 'mailto',
+                    path: Engagement.feedbackEmail,
+                    queryParameters: {'subject': 'Polo feedback'},
+                  );
+                  var opened = false;
+                  try {
+                    opened = await launchUrl(uri);
+                  } catch (_) {}
+                  if (!opened) {
+                    await Clipboard.setData(const ClipboardData(text: Engagement.feedbackEmail));
+                    if (context.mounted) {
+                      showPoloMessage(context, 'Email address copied: ${Engagement.feedbackEmail}');
+                    }
+                  }
+                },
               ),
               const _Section('About'),
               ListTile(

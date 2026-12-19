@@ -15,6 +15,7 @@ import '../widgets/open_file.dart';
 import 'customize_home_screen.dart';
 import '../services/path_items.dart';
 import '../widgets/quick_actions.dart';
+import '../widgets/quick_start_card.dart';
 import 'favorites_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -46,8 +47,8 @@ class HomeScreen extends StatelessWidget {
           return MessageView(
             icon: Icons.folder_special_outlined,
             title: 'Allow access to your files',
-            body: 'Polo needs permission to see your files so it can show your storage and recent files.',
-            actionLabel: 'Grant access',
+            body: 'Polo is a file manager, so Android asks for "All files access". Polo uses it only to show and manage the files on your phone. Nothing is uploaded, because Polo has no internet access. On the next screen, turn on the switch next to Polo, then come back.',
+            actionLabel: 'Continue',
             onAction: controller.requestAccess,
           );
         }
@@ -58,6 +59,7 @@ class HomeScreen extends StatelessWidget {
         final children = <Widget>[
           Reveal(index: 0, child: _SearchPill(onTap: onSearch)),
           const SizedBox(height: 16),
+          const QuickStartCard(),
         ];
         var step = 1;
         for (final id in settings.homeOrder) {

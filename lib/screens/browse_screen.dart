@@ -1044,8 +1044,8 @@ class _PermissionPrompt extends StatelessWidget {
     return _Message(
       icon: Icons.folder_special_outlined,
       title: 'Allow access to your files',
-      body: 'Polo needs permission to see the files on your device so you can browse them.',
-      actionLabel: 'Grant access',
+      body: 'Polo is a file manager, so Android asks for "All files access". Polo uses it only to show and manage the files on your phone. Nothing is uploaded, because Polo has no internet access. On the next screen, turn on the switch next to Polo, then come back.',
+      actionLabel: 'Continue',
       onAction: onGrant,
     );
   }

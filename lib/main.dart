@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/home_shell.dart';
+import 'screens/welcome_screen.dart';
 import 'services/settings_controller.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
@@ -34,7 +35,9 @@ class PoloApp extends StatelessWidget {
           theme: AppTheme.light(themeController.accent),
           darkTheme: AppTheme.dark(themeController.accent, themeController.oled),
           themeMode: themeController.mode,
-          home: HomeShell(themeController: themeController, settings: settings),
+          home: FirstRunGate(
+            child: HomeShell(themeController: themeController, settings: settings),
+          ),
         );
       },
     );
