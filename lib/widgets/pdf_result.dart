@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
 
 import '../models/file_item.dart';
+import '../services/engagement.dart';
 import 'open_file.dart';
 
 /// "Saved as ..." box shown after a tool finishes.
-class SavedBanner extends StatelessWidget {
+class SavedBanner extends StatefulWidget {
   const SavedBanner({super.key, required this.text});
 
   final String text;
 
   @override
+  State<SavedBanner> createState() => _SavedBannerState();
+}
+
+class _SavedBannerState extends State<SavedBanner> {
+  @override
+  void initState() {
+    super.initState();
+    // A finished result counts as a success for the one-time rating prompt.
+    Engagement.noteSuccess();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final text = widget.text;
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(12),
