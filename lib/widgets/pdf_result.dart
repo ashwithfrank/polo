@@ -30,7 +30,8 @@ class _SavedBannerState extends State<SavedBanner> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [

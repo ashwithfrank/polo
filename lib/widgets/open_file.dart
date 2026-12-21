@@ -8,6 +8,13 @@ import '../services/file_service.dart';
 import 'open_external.dart';
 import '../services/settings_controller.dart';
 
+/// Goes up by one whenever a file was changed from inside Polo's viewer (for
+/// example a text edit), so lists that show sizes and dates can refresh.
+class FileChanges {
+  FileChanges._();
+  static final ValueNotifier<int> edited = ValueNotifier<int>(0);
+}
+
 /// Opens a file. Images, videos, audio and text open in Polo's own viewer;
 /// everything else opens in another app.
 ///
@@ -38,6 +45,10 @@ Future<List<FileItem>> openFile(BuildContext context, FileItem item) async {
   if (!context.mounted) return const [];
 
   final deleted = <FileItem>[];
+  FileStat? before;
+  try {
+    before = File(item.path).statSync();
+  } catch (_) {}
   await Navigator.of(context).push(
     MaterialPageRoute(
       builder: (_) => ViewerScreen(
@@ -47,5 +58,13 @@ Future<List<FileItem>> openFile(BuildContext context, FileItem item) async {
       ),
     ),
   );
+  try {
+    final after = File(item.path).statSync();
+    if (before != null &&
+        after.type != FileSystemEntityType.notFound &&
+        (after.size != before.size || after.modified != before.modified)) {
+      FileChanges.edited.value++;
+    }
+  } catch (_) {}
   return deleted;
 }

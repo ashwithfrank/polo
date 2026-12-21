@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/cockpit.dart';
 import '../services/settings_controller.dart';
 import '../tools/tool.dart';
 import '../tools/tools_registry.dart';
@@ -32,13 +33,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
+        child: CockpitLabel(text),
       ),
     );
   }
@@ -195,8 +190,9 @@ class _CategoryCard extends StatelessWidget {
 
     return PressScale(
       child: Material(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(20),
+        color: panelFill(scheme),
+        shape: panelShape(scheme, 20),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: onTap,

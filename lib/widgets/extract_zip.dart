@@ -10,6 +10,20 @@ import 'progress_dialog.dart';
 /// Returns null if the person cancelled; throws if extracting failed.
 Future<ExtractResult?> extractZipAsking(BuildContext context, FileItem item) async {
   final archive = ArchiveService(FileService());
+  final conflict = await askZipConflict(context, item);
+  if (conflict == null || !context.mounted) return null;
+  return runWithProgress(
+    context,
+    'Extracting ${item.name}…',
+    () => archive.extractZip(item, conflict: conflict),
+  );
+}
+
+/// Asks what to do when the folder a ZIP extracts into already exists.
+/// Returns [ZipConflict.newFolder] without asking when there is no clash,
+/// and null when the person cancels.
+Future<ZipConflict?> askZipConflict(BuildContext context, FileItem item) async {
+  final archive = ArchiveService(FileService());
   var conflict = ZipConflict.newFolder;
 
   if (await archive.targetExists(item)) {
@@ -43,13 +57,7 @@ Future<ExtractResult?> extractZipAsking(BuildContext context, FileItem item) asy
     if (choice == null) return null;
     conflict = choice;
   }
-  if (!context.mounted) return null;
-
-  return runWithProgress(
-    context,
-    'Extracting ${item.name}…',
-    () => archive.extractZip(item, conflict: conflict),
-  );
+  return conflict;
 }
 
 Widget _option(BuildContext context, IconData icon, String title, String subtitle, ZipConflict value) {

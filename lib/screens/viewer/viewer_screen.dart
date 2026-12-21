@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -5,7 +7,11 @@ import 'package:share_plus/share_plus.dart';
 import '../../models/file_item.dart';
 import '../../widgets/delete_file.dart';
 import '../../widgets/file_details.dart';
+import '../../services/file_service.dart';
+import '../../services/output_location.dart';
 import '../../widgets/open_external.dart';
+import '../../widgets/pdf_result.dart';
+import '../../widgets/polo_message.dart';
 import '../text_editor_screen.dart';
 import 'audio_page.dart';
 import 'image_page.dart';
@@ -66,7 +72,36 @@ class _ViewerScreenState extends State<ViewerScreen> {
   /// hide them so the picture fills the whole screen.
   bool _chrome = true;
 
+  /// Files already saved from this screen.
+  final Set<String> _saved = {};
+
   FileItem get _current => _items[_index];
+
+  /// Files that another app handed to Polo are only temporary copies in the
+  /// cache (Android clears them), so they get a Save option.
+  bool _isTemporary(FileItem item) =>
+      item.path.contains('/cache/incoming/') && !_saved.contains(item.path);
+
+  static final _saveFolder = '${FileService.rootPath}/Download/Polo received';
+
+  Future<void> _save(FileItem item) async {
+    try {
+      await Directory(_saveFolder).create(recursive: true);
+      final target = await FileService().uniquePath(_saveFolder, item.name);
+      await File(item.path).copy(target);
+      await OutputLocation.announce(target);
+      if (!mounted) return;
+      setState(() => _saved.add(item.path));
+      showPoloMessage(
+        context,
+        'Saved in Download/Polo received',
+        actionLabel: 'Show folder',
+        onAction: () => FolderJump.show(context, _saveFolder),
+      );
+    } on FileSystemException catch (e) {
+      if (mounted) showPoloMessage(context, "Couldn't save: ${e.osError?.message ?? e.message}");
+    }
+  }
   bool get _dark => _current.kind == FileKind.image || _current.kind == FileKind.video;
 
   // Pictures, videos and PDFs fill the screen; their bars hide while you read.
@@ -199,16 +234,20 @@ class _ViewerScreenState extends State<ViewerScreen> {
             switch (v) {
               case 'details':
                 showFileDetails(context, item);
+              case 'save':
+                _save(item);
               case 'external':
                 openExternally(context, item);
               case 'delete':
                 _delete();
             }
           },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'details', child: Text('Details')),
-            PopupMenuItem(value: 'external', child: Text('Open with another app')),
-            PopupMenuItem(value: 'delete', child: Text('Move to trash')),
+          itemBuilder: (_) => [
+            if (_isTemporary(item))
+              const PopupMenuItem(value: 'save', child: Text('Save to Downloads')),
+            const PopupMenuItem(value: 'details', child: Text('Details')),
+            const PopupMenuItem(value: 'external', child: Text('Open with another app')),
+            const PopupMenuItem(value: 'delete', child: Text('Move to trash')),
           ],
         ),
       ],

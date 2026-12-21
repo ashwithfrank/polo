@@ -7,9 +7,8 @@ import 'package:video_player/video_player.dart';
 
 import '../../models/file_item.dart';
 import '../../services/mp4_repair.dart';
-import '../../services/subtitle_service.dart';
 import '../../widgets/video_track_sheets.dart';
-import '../pick_files_screen.dart';
+import '../../services/video_memory.dart';
 import '../../widgets/open_external.dart';
 import '../../widgets/polo_message.dart';
 import '../../widgets/progress_dialog.dart';
@@ -42,8 +41,9 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   Offset _lastTap = Offset.zero;
   bool _warnedSeek = false;
   bool _repaired = false;
-  final _subs = SubtitleSettings();
-  bool _autoSubsDone = false;
+  bool _controlsBuilt = true;
+  Timer? _unmountTimer;
+  Timer? _saveTimer;
 
   static const _orientationChannel = MethodChannel('com.aos.polo/orientation');
 
@@ -63,12 +63,18 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     controller.addListener(_onPlayerChanged);
     controller.initialize().then((_) async {
       if (!mounted) return;
-      if (resumeAt != null) await controller.seekTo(resumeAt);
+      if (resumeAt != null) {
+        await controller.seekTo(resumeAt);
+      } else {
+        await _resumeWhereStopped(controller);
+      }
       if (!mounted) return;
       setState(() => _ready = true);
       controller.play();
-      _applySubtitles(controller);
       _scheduleHide();
+      _orientationChannel.invokeMethod<void>('keepAwake', {'on': true}).catchError((Object _) {});
+      _saveTimer?.cancel();
+      _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) => _rememberPosition());
       // A fragmented MP4 can't be skipped around even when it shows a length,
       // so check the file itself and fix it before anyone tries to seek.
       if (resumeAt == null) _checkOnOpen();
@@ -77,89 +83,28 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     });
   }
 
-  /// Puts the chosen subtitle file on [controller]. On the first start it
-  /// looks for a file with the same name next to the video, like VLC does.
-  Future<void> _applySubtitles(VideoPlayerController controller) async {
-    if (!_autoSubsDone) {
-      _autoSubsDone = true;
-      final near = SubtitleService.findNear(widget.item.path);
-      if (near.isNotEmpty) {
-        _subs.path = near.first.path;
-      } else {
-        // No file next to the video: use the first subtitle inside it, if any.
-        final inside = await SubtitleService.embeddedTracks(widget.item.path);
-        if (inside.isNotEmpty && mounted) {
-          final p = await SubtitleService.extractEmbedded(widget.item.path, inside.first);
-          if (p != null) _subs.path = p;
-        }
-      }
-    }
-    final path = _subs.path;
-    if (path == null) return;
-    await _loadSubtitle(path, controller: controller, quiet: true);
-  }
-
-  Future<bool> _loadSubtitle(String path, {VideoPlayerController? controller, bool quiet = false}) async {
-    final c = controller ?? _controller;
-    try {
-      await c.setClosedCaptionFile(SubtitleService.load(path));
-      c.setCaptionOffset(-_subs.delay);
-      _subs.path = path;
-      _subs.enabled = true;
-      if (mounted) {
-        setState(() {});
-        if (!quiet) showPoloMessage(context, 'Subtitles: ${SubtitleService.fileName(path)}');
-      }
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<String?> _pickSubtitleFile() async {
-    final picked = await Navigator.of(context).push<List<FileItem>>(
-      MaterialPageRoute(
-        builder: (_) => PickFilesScreen(
-          title: 'Choose a subtitle file',
-          single: true,
-          accepts: (item) => SubtitleService.isSubtitle(item.name),
-        ),
-      ),
-    );
-    if (picked == null || picked.isEmpty) return null;
-    return picked.first.path;
-  }
-
-  Future<bool> _loadEmbedded(EmbeddedSub track) async {
-    final p = await SubtitleService.extractEmbedded(widget.item.path, track);
-    if (p == null) return false;
-    return _loadSubtitle(p);
-  }
-
-  Future<void> _openSubtitleSheet() async {
-    _hideTimer?.cancel();
-    final embedded = await SubtitleService.embeddedTracks(widget.item.path);
-    if (!mounted) return;
-    await showSubtitleSheet(
-      context,
-      videoPath: widget.item.path,
-      settings: _subs,
-      onLoad: _loadSubtitle,
-      onChanged: () {
-        _controller.setCaptionOffset(-_subs.delay);
-        if (mounted) setState(() {});
-      },
-      onPickFile: _pickSubtitleFile,
-      embedded: embedded,
-      onLoadEmbedded: _loadEmbedded,
-    );
-    if (mounted) _scheduleHide();
-  }
-
   Future<void> _openAudioSheet() async {
     _hideTimer?.cancel();
     await showAudioSheet(context, _controller);
     if (mounted) _scheduleHide();
+  }
+
+  /// Carries on from where this video was stopped last time.
+  Future<void> _resumeWhereStopped(VideoPlayerController controller) async {
+    final saved = await VideoMemory.get(widget.item.path);
+    final v = controller.value;
+    if (saved == null || !hasKnownLength(v)) return;
+    if (saved < const Duration(seconds: 10) || saved > v.duration - const Duration(seconds: 10)) return;
+    await controller.seekTo(saved);
+    if (mounted) showPoloMessage(context, 'Continuing from ${formatDuration(saved)}');
+  }
+
+  void _rememberPosition() {
+    if (!_ready) return;
+    final v = _controller.value;
+    if (!v.isInitialized || !hasKnownLength(v)) return;
+    final finished = v.position >= v.duration - const Duration(seconds: 10);
+    VideoMemory.set(widget.item.path, finished || v.position < const Duration(seconds: 10) ? null : v.position);
   }
 
   void _onPlayerChanged() {
@@ -177,14 +122,17 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _rememberPosition();
+    _saveTimer?.cancel();
+    _unmountTimer?.cancel();
     _hideTimer?.cancel();
     _hintTimer?.cancel();
+    _orientationChannel.invokeMethod<void>('keepAwake', {'on': false}).catchError((Object _) {});
     _controller.removeListener(_onPlayerChanged);
     _controller.dispose();
     try {
       if (_cacheDir.existsSync()) _cacheDir.deleteSync(recursive: true);
     } catch (_) {}
-    SubtitleService.clearEmbedded();
     _orientationChannel.invokeMethod<void>('set', {'mode': 'auto'}).catchError((Object _) {});
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
@@ -192,6 +140,16 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   void _setControls(bool visible) {
     if (visible == _showControls) return;
+    _unmountTimer?.cancel();
+    if (visible) {
+      _controlsBuilt = true;
+    } else {
+      // Once faded out, stop building the controls so they don't redraw on
+      // every tick of the video.
+      _unmountTimer = Timer(const Duration(milliseconds: 260), () {
+        if (mounted && !_showControls) setState(() => _controlsBuilt = false);
+      });
+    }
     setState(() => _showControls = visible);
     widget.onControlsChanged(visible);
     if (visible) _scheduleHide();
@@ -382,7 +340,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             Center(
               child: AspectRatio(
                 aspectRatio: _controller.value.aspectRatio,
-                child: VideoPlayer(_controller),
+                child: RepaintBoundary(child: VideoPlayer(_controller)),
               ),
             ),
             // Buffering spinner.
@@ -392,33 +350,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   ? const Center(child: CircularProgressIndicator())
                   : const SizedBox.shrink(),
             ),
-            // Subtitles, drawn by Polo so the size can be changed.
-            if (_subs.enabled && _subs.path != null)
-              ValueListenableBuilder<VideoPlayerValue>(
-                valueListenable: _controller,
-                builder: (_, v, _) {
-                  final text = v.caption.text;
-                  if (text.isEmpty) return const SizedBox.shrink();
-                  return Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(24, 0, 24, _showControls ? 96 : 28),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          text,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white, fontSize: _subs.size, height: 1.25),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
             if (_seekHint != null)
               Align(
                 alignment: _seekHintAt,
@@ -443,7 +374,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               child: AnimatedOpacity(
                 opacity: _showControls ? 1 : 0,
                 duration: const Duration(milliseconds: 200),
-                child: _buildControls(context),
+                child: _controlsBuilt ? _buildControls(context) : const SizedBox.expand(),
               ),
             ),
           ],
@@ -503,14 +434,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                     tooltip: 'Audio track',
                     icon: const Icon(Icons.audiotrack_outlined),
                     onPressed: _openAudioSheet,
-                  ),
-                  IconButton(
-                    color: (_subs.enabled && _subs.path != null)
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.white,
-                    tooltip: 'Subtitles',
-                    icon: const Icon(Icons.subtitles_outlined),
-                    onPressed: _openSubtitleSheet,
                   ),
                   const SizedBox(width: 4),
                 ],

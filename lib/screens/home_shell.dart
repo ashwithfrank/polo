@@ -56,6 +56,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     FolderJump.request.addListener(_onFolderJump);
+    FileChanges.edited.addListener(_onFileEdited);
     _storage.load();
     // Clear out trash older than 30 days. Best effort.
     TrashService().purgeOld().catchError((_) {});
@@ -71,6 +72,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     FolderJump.request.removeListener(_onFolderJump);
+    FileChanges.edited.removeListener(_onFileEdited);
     WidgetsBinding.instance.removeObserver(this);
     IncomingService.stopListening();
     _storage.dispose();
@@ -93,6 +95,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (_index == 1 || _index == 2) _storage.markStale();
     setState(() => _index = i);
     if (i == 0 || i == 3) _storage.loadIfStale();
+  }
+
+  /// A file was edited in the viewer: refresh Home, Storage and the category lists.
+  void _onFileEdited() {
+    _storage.markStale();
+    _storage.load();
   }
 
   void _onFolderJump() {

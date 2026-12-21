@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../widgets/haptics.dart';
 import '../widgets/polo_message.dart';
+import 'polo_run_screen.dart';
 
 class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
@@ -14,6 +16,23 @@ class _AboutScreenState extends State<AboutScreen> {
   static const _repoUrl = 'https://github.com/ashwithfrank/polo';
 
   late final Future<PackageInfo> _info = PackageInfo.fromPlatform();
+
+  // A hidden extra: tap the icon seven times.
+  int _taps = 0;
+  DateTime _lastTap = DateTime(2000);
+
+  void _iconTapped() {
+    final now = DateTime.now();
+    _taps = now.difference(_lastTap) > const Duration(seconds: 2) ? 1 : _taps + 1;
+    _lastTap = now;
+    if (_taps >= 7) {
+      _taps = 0;
+      Haptics.strong();
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PoloRunScreen()));
+    } else if (_taps >= 4) {
+      showPoloMessage(context, '${7 - _taps} more…');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +52,9 @@ class _AboutScreenState extends State<AboutScreen> {
             children: [
               const SizedBox(height: 32),
               Center(
-                child: ClipRRect(
+                child: GestureDetector(
+                  onTap: _iconTapped,
+                  child: ClipRRect(
                   borderRadius: BorderRadius.circular(22),
                   child: Image.asset(
                     'assets/icon/icon.png',
@@ -46,6 +67,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       child: Icon(Icons.folder_rounded, size: 44, color: scheme.primary),
                     ),
                   ),
+                ),
                 ),
               ),
               const SizedBox(height: 16),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/cockpit.dart';
 import '../models/home_layout.dart';
 import '../models/storage_category.dart';
 import '../services/file_service.dart';
@@ -9,7 +10,6 @@ import '../services/storage_info.dart';
 import '../services/storage_scanner.dart';
 import '../utils/format.dart';
 import '../widgets/file_tile.dart';
-import '../widgets/message_view.dart';
 import '../widgets/motion.dart';
 import '../widgets/open_file.dart';
 import 'customize_home_screen.dart';
@@ -44,12 +44,23 @@ class HomeScreen extends StatelessWidget {
       listenable: Listenable.merge([controller, settings]),
       builder: (context, _) {
         if (controller.needsAccess) {
-          return MessageView(
-            icon: Icons.folder_special_outlined,
-            title: 'Allow access to your files',
-            body: 'Polo is a file manager, so Android asks for "All files access". Polo uses it only to show and manage the files on your phone. Nothing is uploaded, because Polo has no internet access. On the next screen, turn on the switch next to Polo, then come back.',
-            actionLabel: 'Continue',
-            onAction: controller.requestAccess,
+          // No wall: new people can look around, and Polo asks for access
+          // when a feature actually needs it.
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              _AccessCard(onAllow: controller.requestAccess),
+              const SizedBox(height: 16),
+              const QuickStartCard(),
+              const SizedBox(height: 8),
+              Text(
+                'Open the Tools tab to see everything Polo can do.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                ),
+              ),
+            ],
           );
         }
 
@@ -135,7 +146,7 @@ class HomeScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Reveal(index: step, child: Text('Categories', style: titleStyle)),
+        Reveal(index: step, child: const HomeLabel('Categories')),
         const SizedBox(height: 10),
         Reveal(
           index: step,
@@ -174,7 +185,7 @@ class HomeScreen extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Quick access', style: titleStyle),
+          const HomeLabel('Quick access'),
           const SizedBox(height: 8),
           Text(
             'No folders yet. Tap Customize Home to add some.',
@@ -186,7 +197,7 @@ class HomeScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Reveal(index: step, child: Text('Quick access', style: titleStyle)),
+        Reveal(index: step, child: const HomeLabel('Quick access')),
         const SizedBox(height: 10),
         GridView.count(
           crossAxisCount: 3,
@@ -234,7 +245,7 @@ class HomeScreen extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text(title, style: titleStyle)),
+            Expanded(child: HomeLabel(title)),
             if (onSeeAll != null && items.isNotEmpty)
               TextButton(onPressed: onSeeAll, child: const Text('See all')),
             if (onClear != null && items.isNotEmpty)
@@ -274,7 +285,7 @@ class HomeScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Recent files', style: titleStyle),
+        const HomeLabel('Recent files'),
         const SizedBox(height: 4),
         if (scan == null && controller.loading)
           const Padding(
@@ -308,6 +319,54 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+class _AccessCard extends StatelessWidget {
+  const _AccessCard({required this.onAllow});
+
+  final VoidCallback onAllow;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.folder_special_outlined, color: scheme.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'See your files here',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Allow "All files access" to browse, search and manage your files. '
+                'Polo only reads them on your phone. Nothing is uploaded, because Polo has no internet access. '
+                'On the next screen, turn on the switch next to Polo, then come back.',
+            style: TextStyle(color: scheme.onPrimaryContainer.withValues(alpha: 0.85)),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(onPressed: onAllow, child: const Text('Allow access')),
+        ],
+      ),
+    );
+  }
+}
+
 class _SearchPill extends StatelessWidget {
   const _SearchPill({required this.onTap});
 
@@ -317,8 +376,9 @@ class _SearchPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(28),
+      color: homeFill(scheme),
+      shape: homeShape(scheme, 28),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(28),
         onTap: onTap,
@@ -366,7 +426,25 @@ class _StorageCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text('Internal storage', style: TextStyle(color: fg.withValues(alpha: 0.85))),
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: fg,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: fg.withValues(alpha: 0.6), blurRadius: 6)],
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Text(
+                    'INTERNAL STORAGE',
+                    style: TextStyle(
+                      color: fg.withValues(alpha: 0.9),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
                   const Spacer(),
                   Icon(Icons.chevron_right, color: fg.withValues(alpha: 0.85)),
                 ],
@@ -430,8 +508,9 @@ class _QuickTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(16),
+      color: homeFill(scheme),
+      shape: homeShape(scheme, 16),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -466,8 +545,9 @@ class _VaultCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return PressScale(
       child: Material(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(20),
+        color: homeFill(scheme),
+        shape: homeShape(scheme, 20),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: onTap,

@@ -73,6 +73,13 @@ class ArchiveService {
     return type != FileSystemEntityType.notFound;
   }
 
+  /// Moves files that were extracted into [temp] into [dest], following
+  /// [conflict]. Returns [moved, skipped]. Used for password-protected ZIPs.
+  Future<List<int>> mergeFolder(String temp, String dest, ZipConflict conflict) {
+    final replace = conflict == ZipConflict.replace;
+    return Isolate.run(() => mergeFolderSync(temp, dest, replace));
+  }
+
   /// Extracts [item] next to it, into a folder named after the ZIP.
   /// [conflict] says what to do when that folder already exists.
   Future<ExtractResult> extractZip(
@@ -146,6 +153,11 @@ Future<int> _unzipSync(String zipPath, String outDir) async {
 Future<List<int>> _mergeSync(String zipPath, String temp, String dest, bool replace) async {
   await Directory(temp).create(recursive: true);
   await (extractFileToDisk(zipPath, temp) as dynamic);
+  return mergeFolderSync(temp, dest, replace);
+}
+
+/// Moves every file under [temp] into [dest]. Returns [moved, skipped].
+List<int> mergeFolderSync(String temp, String dest, bool replace) {
   var moved = 0;
   var skipped = 0;
   for (final entity in Directory(temp).listSync(recursive: true, followLinks: false)) {

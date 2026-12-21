@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../widgets/cockpit.dart';
 import 'package:flutter/material.dart';
 
 import '../services/file_service.dart';
@@ -144,7 +145,7 @@ class _TextToPdfScreenState extends State<TextToPdfScreen> {
             },
           ),
           const SizedBox(height: 12),
-          SwitchListTile(
+          SwitchTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Markdown'),
             subtitle: const Text('Headings, lists, bold, italic, code and quotes'),

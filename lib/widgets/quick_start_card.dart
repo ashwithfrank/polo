@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/engagement.dart';
 import '../tools/tools_registry.dart';
+import 'access_gate.dart';
 
 /// A card on Home for new people: three tools that give a result in two taps.
 /// It disappears once the person has made a result, or when they close it.
@@ -32,8 +33,7 @@ class _QuickStartCardState extends State<QuickStartCard> {
   void _open(String id) {
     final matches = allTools.where((t) => t.id == id);
     if (matches.isEmpty) return;
-    final run = matches.first.run;
-    if (run != null) run(context);
+    startTool(context, matches.first);
   }
 
   @override

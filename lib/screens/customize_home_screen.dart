@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/cockpit.dart';
 import '../models/file_item.dart';
 import '../models/home_layout.dart';
 import '../services/file_service.dart';
@@ -100,7 +101,7 @@ class CustomizeHomeScreen extends StatelessWidget {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Switch(
+                          RockerSwitch(
                             value: !hidden,
                             onChanged: (on) => settings.setHomeSectionHidden(section.id, !on),
                           ),

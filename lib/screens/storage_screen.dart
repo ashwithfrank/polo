@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/cockpit.dart';
 import '../models/file_item.dart';
 import '../models/storage_category.dart';
 import '../widgets/delete_file.dart';
@@ -11,8 +12,9 @@ import '../widgets/file_tile.dart';
 import '../widgets/message_view.dart';
 import '../widgets/motion.dart';
 import '../widgets/open_file.dart';
+import '../widgets/storage_bar.dart';
 
-class StorageScreen extends StatelessWidget {
+class StorageScreen extends StatefulWidget {
   const StorageScreen({
     super.key,
     required this.controller,
@@ -21,6 +23,17 @@ class StorageScreen extends StatelessWidget {
 
   final StorageController controller;
   final void Function(StorageCategory category) onOpenCategory;
+
+  @override
+  State<StorageScreen> createState() => _StorageScreenState();
+}
+
+class _StorageScreenState extends State<StorageScreen> {
+  StorageController get controller => widget.controller;
+  void Function(StorageCategory category) get onOpenCategory => widget.onOpenCategory;
+
+  /// The piece of the bar the person tapped ('system' or a category name).
+  String? _selected;
 
   Future<void> _confirmDelete(BuildContext context, FileItem item) async {
     final moved = await deleteFileWithConfirm(context, item);
@@ -54,12 +67,17 @@ class StorageScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               if (info != null) ...[
-                Text(
-                  '${formatBytes(info.used)} used',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: info.used.toDouble()),
+                  duration: motion(context, 1100),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, _) => Text(
+                    '${formatBytes(v.round())} used',
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -75,7 +93,11 @@ class StorageScreen extends StatelessWidget {
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               const SizedBox(height: 14),
-              _UsageBar(info: info, scan: scan),
+              StorageBar(
+                segments: _barSegments(scheme, info, scan),
+                selectedId: _selected,
+                onSelect: (id) => setState(() => _selected = id),
+              ),
               const SizedBox(height: 16),
               if (scan == null && controller.loading)
                 const Padding(
@@ -99,32 +121,62 @@ class StorageScreen extends StatelessWidget {
                   child: Center(child: Text(controller.error ?? 'Pull down to scan your files.')),
                 )
               else ...[
-                  ..._legend(context, scan),
-                  const SizedBox(height: 24),
-                  Text('Largest files', style: titleStyle),
-                  const SizedBox(height: 4),
-                  if (scan.largest.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: Text('No files over 20 MB. Nothing big to clean up.'),
-                    )
-                  else
-                    for (final item in scan.largest)
-                      FileTile(
-                        item: item,
-                        onTap: () => openFile(context, item),
-                        trailing: IconButton(
-                          tooltip: 'Delete',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _confirmDelete(context, item),
-                        ),
-                      ),
+                  CockpitPanel(
+                    margin: const EdgeInsets.symmetric(vertical: 8),
+                    title: 'By type',
+                    children: _legend(context, scan),
+                  ),
+                  CockpitPanel(
+                    margin: const EdgeInsets.symmetric(vertical: 8),
+                    title: 'Largest files',
+                    children: [
+                      if (scan.largest.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text('No files over 20 MB. Nothing big to clean up.'),
+                        )
+                      else
+                        for (final item in scan.largest)
+                          FileTile(
+                            item: item,
+                            onTap: () => openFile(context, item),
+                            trailing: IconButton(
+                              tooltip: 'Delete',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => _confirmDelete(context, item),
+                            ),
+                          ),
+                    ],
+                  ),
                 ],
             ],
           ),
         );
       },
     );
+  }
+
+  List<BarSeg> _barSegments(ColorScheme scheme, StorageInfo? i, ScanResult? s) {
+    final out = <BarSeg>[];
+    if (s != null) {
+      for (final c in StorageCategory.values) {
+        final bytes = s.bytes[c] ?? 0;
+        if (bytes > 0) out.add(BarSeg(id: c.name, bytes: bytes, color: c.color));
+      }
+      if (i != null) {
+        final system = i.used - s.totalBytes;
+        if (system > 0) {
+          out.add(BarSeg(
+              id: 'system', bytes: system, color: scheme.onSurface.withValues(alpha: 0.35)));
+        }
+      }
+    } else if (i != null) {
+      out.add(BarSeg(id: 'used', bytes: i.used, color: scheme.primary));
+    }
+    if (i != null) {
+      out.add(BarSeg(id: 'free', bytes: i.free, color: scheme.surfaceContainerHighest, isFree: true));
+    }
+    return out;
   }
 
   List<Widget> _legend(BuildContext context, ScanResult scan) {
@@ -137,12 +189,15 @@ class StorageScreen extends StatelessWidget {
     final info = controller.info;
     final system = info == null ? 0 : info.used - scan.totalBytes;
 
-    Widget row(Color color, String title, String subtitle, int bytes,
+    Widget row(String id, Color color, String title, String subtitle, int bytes,
         {VoidCallback? onTap}) {
+      final picked = _selected == id;
       return ListTile(
         onTap: onTap,
         dense: true,
-        contentPadding: EdgeInsets.zero,
+        tileColor: picked ? color.withValues(alpha: 0.14) : null,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6),
         leading: Container(
           width: 14,
           height: 14,
@@ -157,6 +212,7 @@ class StorageScreen extends StatelessWidget {
     return [
       for (final c in categories)
         row(
+          c.name,
           c.color,
           c.label,
           '${scan.counts[c]} ${scan.counts[c] == 1 ? 'file' : 'files'}',
@@ -165,74 +221,12 @@ class StorageScreen extends StatelessWidget {
         ),
       if (system > 0)
         row(
+          'system',
           scheme.onSurface.withValues(alpha: 0.35),
           'System and app data',
           'Not visible to Polo',
           system,
         ),
     ];
-  }
-}
-
-class _UsageBar extends StatelessWidget {
-  const _UsageBar({required this.info, required this.scan});
-
-  final StorageInfo? info;
-  final ScanResult? scan;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final segments = <({int flex, Color color})>[];
-
-    final i = info;
-    final s = scan;
-    final total = i?.total ?? s?.totalBytes ?? 0;
-    int flexFor(int bytes) =>
-        total == 0 ? 1 : ((bytes * 1000) ~/ total).clamp(1, 1000).toInt();
-
-    if (s != null) {
-      for (final c in StorageCategory.values) {
-        final bytes = s.bytes[c] ?? 0;
-        if (bytes > 0) segments.add((flex: flexFor(bytes), color: c.color));
-      }
-      if (i != null) {
-        final system = i.used - s.totalBytes;
-        if (system > 0) {
-          segments.add((flex: flexFor(system), color: scheme.onSurface.withValues(alpha: 0.35)));
-        }
-      }
-    } else if (i != null) {
-      segments.add((flex: flexFor(i.used), color: scheme.primary));
-    }
-
-    if (i != null) {
-      segments.add((flex: flexFor(i.free), color: scheme.surfaceContainerHighest));
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: ColoredBox(
-        color: scheme.surfaceContainerHighest,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: motion(context, 700),
-          curve: Curves.easeOutCubic,
-          builder: (context, value, child) =>
-              ClipRect(clipper: RevealClipper(value), child: child),
-          child: SizedBox(
-            height: 14,
-            child: segments.isEmpty
-                ? const SizedBox.shrink()
-                : Row(
-              children: [
-                for (final s in segments)
-                  Expanded(flex: s.flex, child: ColoredBox(color: s.color)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

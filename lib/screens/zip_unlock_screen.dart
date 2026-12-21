@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../models/file_item.dart';
+import '../services/archive_service.dart';
 import '../services/file_service.dart';
 import '../services/zip_tool_service.dart';
+import '../widgets/extract_zip.dart';
 import '../widgets/pdf_result.dart';
 
 /// Opens a ZIP that has a password.
@@ -48,22 +52,45 @@ class _ZipUnlockScreenState extends State<ZipUnlockScreen> {
       setState(() => _error = 'Type the password');
       return;
     }
+    final item = widget.item;
+    final conflict = await askZipConflict(context, item);
+    if (conflict == null || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final item = widget.item;
     final base = item.name.toLowerCase().endsWith('.zip')
         ? item.name.substring(0, item.name.length - 4)
         : item.name;
     try {
-      final dir = await FileService().uniquePath(item.parentPath, base.isEmpty ? 'Extracted' : base);
-      final n = await ZipToolService.extract(item.path, dir, _password.text);
-      if (!mounted) return;
-      setState(() {
-        _folder = dir;
-        _count = n;
-      });
+      final archive = ArchiveService(FileService());
+      if (conflict == ZipConflict.newFolder) {
+        final dir = await FileService().uniquePath(item.parentPath, base.isEmpty ? 'Extracted' : base);
+        final n = await ZipToolService.extract(item.path, dir, _password.text);
+        if (!mounted) return;
+        setState(() {
+          _folder = dir;
+          _count = n;
+        });
+      } else {
+        // Extract to a hidden folder first, then move files in, so existing
+        // files are only touched the way the person chose.
+        final plain = archive.plainFolderPath(item);
+        final temp = '${item.parentPath}/.polo_extract_${DateTime.now().microsecondsSinceEpoch}';
+        try {
+          await ZipToolService.extract(item.path, temp, _password.text);
+          final counts = await archive.mergeFolder(temp, plain, conflict);
+          if (!mounted) return;
+          setState(() {
+            _folder = plain;
+            _count = counts[0];
+          });
+        } finally {
+          try {
+            Directory(temp).deleteSync(recursive: true);
+          } catch (_) {}
+        }
+      }
     } on FormatException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -117,7 +144,7 @@ class _ZipUnlockScreenState extends State<ZipUnlockScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            Text('Extracts into a new folder next to the ZIP.', style: muted),
+            Text('Extracts into a folder next to the ZIP. If it already exists, Polo asks what to do.', style: muted),
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),

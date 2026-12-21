@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../widgets/cockpit.dart';
 import 'dart:isolate';
 
 import 'package:flutter/material.dart';
@@ -151,7 +152,7 @@ class _FindReplaceScreenState extends State<FindReplaceScreen> {
             enabled: !_busy && !done,
             decoration: const InputDecoration(labelText: 'Replace with', border: OutlineInputBorder()),
           ),
-          SwitchListTile(
+          SwitchTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Match capital letters'),
             value: _caseSensitive,
@@ -162,7 +163,7 @@ class _FindReplaceScreenState extends State<FindReplaceScreen> {
                     _count();
                   },
           ),
-          SwitchListTile(
+          SwitchTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Change the original files'),
             subtitle: Text(

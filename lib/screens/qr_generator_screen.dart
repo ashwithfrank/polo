@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../widgets/cockpit.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -206,7 +207,7 @@ class _QrGeneratorScreenState extends State<QrGeneratorScreen> {
               ),
             ),
             if (_security != 'None') _field(_password, 'Password'),
-            SwitchListTile(
+            SwitchTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Hidden network'),
               value: _hidden,

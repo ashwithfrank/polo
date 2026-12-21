@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'access_gate.dart';
+import 'cockpit.dart';
 import '../tools/tool.dart';
 import 'motion.dart';
 
@@ -25,11 +27,12 @@ class ToolCard extends StatelessWidget {
       opacity: enabled ? 1 : 0.55,
       child: PressScale(
         child: Material(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16),
+          color: panelFill(scheme),
+          shape: panelShape(scheme, 16),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: enabled ? () => tool.run!(context) : null,
+            onTap: enabled ? () => startTool(context, tool) : null,
             onLongPress: enabled ? onToggleFavorite : null,
             child: Stack(
               children: [
