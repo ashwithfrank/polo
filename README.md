@@ -2,7 +2,7 @@
 
 An offline file manager and toolbox for Android, made with Flutter by [AlphaOmega Studio](https://github.com/ashwithfrank).
 
-Package: `com.aos.polo` · Version: 1.8.0 · Android only
+Package: `com.aos.polo` · Version: 1.8.2 · Android only
 
 Polo browses your files and ships with the tools people usually need a separate app for: convert, compress, scan, read text from pictures, work with PDFs, trim audio and video, protect PDFs and ZIPs with passwords, and keep private files locked. Everything runs on your phone. There is no internet permission, no account, no ads and no analytics.
 
@@ -10,15 +10,17 @@ Polo browses your files and ships with the tools people usually need a separate 
 
 ### Browse and organize
 - Browse folders with breadcrumbs, list or grid view, sorting, and hidden files (optional)
+- A first-run welcome and a "Try a tool" card on Home, so you can look around before giving file access
 - Copy, move, rename, delete (with a 30 day Trash), share, create folders, conflict-safe paste
 - Hold a file, then slide up or down to select many at once; set the hold time in Settings
 - Quick Actions (⋮ menu) on every file, with actions that fit the file type
-- Batch rename with live preview, zip and unzip (including password-protected ZIPs), duplicate finder
+- Batch rename with live preview, zip and unzip (including password-protected ZIPs, with a prompt to replace or keep existing files), duplicate finder
 - Search by name and browse by type (images, videos, audio, documents, archives, apps)
 - Favourites (star any file or folder) and Recently opened on Home
 - Inspector (details, checksums, metadata) and file compare
-- Open with Polo and Share to Polo from other apps, and pick files from Polo for other apps
-- Storage screen with a usage breakdown and the largest files
+- Open with Polo and Share to Polo from other apps (with Save to Downloads for files opened this way), and pick files from Polo for other apps
+- Storage screen with an animated usage bar, a breakdown by file type and the largest files
+- Viewers for photos, video (continues where you stopped, rotate follows how you hold the phone), music, PDF, text and Markdown (rendered preview, with a source toggle)
 
 ### Tools
 - **Convert and compress:** images (PNG, JPG, WebP and more) with before/after preview and sharing presets, video compress, audio to M4A, video to audio, trim audio and video, photo collage
@@ -31,14 +33,15 @@ Polo browses your files and ships with the tools people usually need a separate 
 
 ### Look and feel
 - Orange and cream Material 3 design with light, dark and True black themes
+- Settings laid out in labelled panels with rocker switches
 - Accent colours, customizable Home (reorder or hide sections), quick-access folders
-- Settings for where tools save results (next to the original or in a Polo folder), vibration (with strength), and animations
+- Settings for where tools save results (next to the original or in a Polo folder), vibration (with strength), animations, share Polo, rate Polo and send feedback
 
 ## Where results are saved
 By default, edits stay next to the original file. Things made from scratch (scans, QR codes, text read from a picture) go to the `Polo` folder, in `Images`, `Documents`, `Scans`, `QR codes`, `Archives` or `Media`. You can change this in Settings.
 
 ## Permissions
-- **All files access** (`MANAGE_EXTERNAL_STORAGE`) on Android 11 and newer, or the standard storage permission on Android 10 and older. Needed to be a file manager.
+- **All files access** (`MANAGE_EXTERNAL_STORAGE`) on Android 11 and newer, or the standard storage permission on Android 10 and older. Needed to be a file manager. Polo does not ask on first launch: you can look around first, and it asks when a feature needs your files (tools that don't read files, such as the QR scanner, work without it).
 - **Camera**, only when you use the QR scanner, text from a picture, or the document scanner.
 - **Vibration**, a normal permission for tap feedback.
 - No internet permission.
