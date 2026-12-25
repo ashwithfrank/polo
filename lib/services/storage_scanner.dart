@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -26,12 +27,57 @@ class ScanResult {
   int get totalFiles => counts.values.fold(0, (a, b) => a + b);
 }
 
-class StorageScanner {
-  /// Walks internal storage in a background isolate.
-  static Future<ScanResult> scan() => Isolate.run(_scanSync);
+/// What the scan has found so far. Sent while the scan is still running.
+class ScanProgress {
+  const ScanProgress(this.bytes, this.counts);
+
+  final Map<StorageCategory, int> bytes;
+  final Map<StorageCategory, int> counts;
+
+  int get totalBytes => bytes.values.fold(0, (a, b) => a + b);
+  int get totalFiles => counts.values.fold(0, (a, b) => a + b);
 }
 
-ScanResult _scanSync() {
+class StorageScanner {
+  /// Walks internal storage in a background isolate. [onProgress] is called a
+  /// few times a second with the running totals.
+  static Future<ScanResult> scan({void Function(ScanProgress progress)? onProgress}) async {
+    if (onProgress == null) return Isolate.run(() => _scanSync(null));
+
+    final port = ReceivePort();
+    final done = Completer<ScanResult>();
+    final n = StorageCategory.values.length;
+
+    port.listen((message) {
+      if (done.isCompleted) return;
+      if (message is ScanResult) {
+        done.complete(message);
+      } else if (message is List && message.length == n * 2 && message.first is int) {
+        final values = StorageCategory.values;
+        onProgress(ScanProgress(
+          {for (var i = 0; i < n; i++) values[i]: message[i] as int},
+          {for (var i = 0; i < n; i++) values[i]: message[n + i] as int},
+        ));
+      } else {
+        done.completeError('scan failed');
+      }
+    });
+
+    try {
+      await Isolate.spawn(_scanEntry, port.sendPort, onExit: port.sendPort, onError: port.sendPort);
+      return await done.future;
+    } finally {
+      port.close();
+    }
+  }
+}
+
+void _scanEntry(SendPort port) {
+  final result = _scanSync(port);
+  Isolate.exit(port, result);
+}
+
+ScanResult _scanSync(SendPort? progress) {
   const root = FileService.rootPath;
   const largeThreshold = 20 * 1024 * 1024;
 
@@ -47,8 +93,22 @@ ScanResult _scanSync() {
   int bySize(FileItem a, FileItem b) => b.size.compareTo(a.size);
   int byDate(FileItem a, FileItem b) => b.modified.compareTo(a.modified);
 
+  final clock = Stopwatch()..start();
+  var lastSent = 0;
+  void report() {
+    if (progress == null) return;
+    final now = clock.elapsedMilliseconds;
+    if (now - lastSent < 120) return;
+    lastSent = now;
+    progress.send([
+      for (final c in StorageCategory.values) bytes[c]!,
+      for (final c in StorageCategory.values) counts[c]!,
+    ]);
+  }
+
   final stack = <String>[root];
   while (stack.isNotEmpty) {
+    report();
     final dir = stack.removeLast();
 
     List<FileSystemEntity> entries;

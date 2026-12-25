@@ -14,6 +14,10 @@ class StorageController extends ChangeNotifier {
   bool needsAccess = false;
   String? error;
 
+  /// Running totals while a scan is in progress, null otherwise. Kept apart
+  /// from the controller itself so only the gauge redraws as it changes.
+  final ValueNotifier<ScanProgress?> live = ValueNotifier(null);
+
   DateTime? _lastLoaded;
   bool _disposed = false;
 
@@ -44,11 +48,18 @@ class StorageController extends ChangeNotifier {
     _notify();
 
     try {
-      scan = await StorageScanner.scan();
+      live.value = ScanProgress(
+        {for (final c in StorageCategory.values) c: 0},
+        {for (final c in StorageCategory.values) c: 0},
+      );
+      scan = await StorageScanner.scan(onProgress: (p) {
+        if (!_disposed) live.value = p;
+      });
       _lastLoaded = DateTime.now();
     } catch (_) {
       error = "Couldn't scan your files";
     }
+    if (!_disposed) live.value = null;
 
     loading = false;
     _notify();
@@ -84,6 +95,7 @@ class StorageController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    live.dispose();
     super.dispose();
   }
 }

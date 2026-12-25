@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../widgets/cockpit.dart';
@@ -12,7 +14,8 @@ import '../widgets/file_tile.dart';
 import '../widgets/message_view.dart';
 import '../widgets/motion.dart';
 import '../widgets/open_file.dart';
-import '../widgets/storage_bar.dart';
+import '../widgets/storage_bar.dart' show BarSeg;
+import '../widgets/storage_gauge.dart';
 
 class StorageScreen extends StatefulWidget {
   const StorageScreen({
@@ -58,7 +61,6 @@ class _StorageScreenState extends State<StorageScreen> {
         final scheme = Theme.of(context).colorScheme;
         final info = controller.info;
         final scan = controller.scan;
-        final titleStyle = Theme.of(context).textTheme.titleSmall;
 
         return RefreshIndicator(
           onRefresh: controller.load,
@@ -66,37 +68,15 @@ class _StorageScreenState extends State<StorageScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              if (info != null) ...[
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: info.used.toDouble()),
-                  duration: motion(context, 1100),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, v, _) => Text(
-                    '${formatBytes(v.round())} used',
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
+              ValueListenableBuilder<ScanProgress?>(
+                valueListenable: controller.live,
+                builder: (context, live, _) => StorageGauge(
+                  segments: _segments(scheme, info, scan, live),
+                  selectedId: _selected,
+                  onSelect: (id) => setState(() => _selected = id),
+                  scanning: live != null,
+                  center: _center(context, scheme, info, scan, live),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${formatBytes(info.free)} free of ${formatBytes(info.total)}',
-                  style: TextStyle(color: scheme.onSurface.withValues(alpha: 0.7)),
-                ),
-              ] else if (scan != null)
-                Text(
-                  '${formatBytes(scan.totalBytes)} in ${scan.totalFiles} files',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              const SizedBox(height: 14),
-              StorageBar(
-                segments: _barSegments(scheme, info, scan),
-                selectedId: _selected,
-                onSelect: (id) => setState(() => _selected = id),
               ),
               const SizedBox(height: 16),
               if (scan == null && controller.loading)
@@ -156,25 +136,62 @@ class _StorageScreenState extends State<StorageScreen> {
     );
   }
 
-  List<BarSeg> _barSegments(ColorScheme scheme, StorageInfo? i, ScanResult? s) {
+  /// Text inside the dial: a running file count while scanning, then the used space.
+  Widget _center(BuildContext context, ColorScheme scheme, StorageInfo? info, ScanResult? scan,
+      ScanProgress? live) {
+    final big = Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
+    final small = TextStyle(color: scheme.onSurface.withValues(alpha: 0.7), fontSize: 12.5);
+
+    if (live != null) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('${live.totalFiles}', style: big),
+        Text('files found · ${formatBytes(live.totalBytes)}', style: small),
+      ]);
+    }
+    if (info != null) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        TweenAnimationBuilder<double>(
+          key: ValueKey(info.used),
+          tween: Tween(begin: 0, end: info.used.toDouble()),
+          duration: motion(context, 1100),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, _) => Text('${formatBytes(v.round())} used', style: big),
+        ),
+        Text('${formatBytes(info.free)} free of ${formatBytes(info.total)}', style: small),
+      ]);
+    }
+    if (scan != null) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(formatBytes(scan.totalBytes), style: big),
+        Text('in ${scan.totalFiles} files', style: small),
+      ]);
+    }
+    return const SizedBox.shrink();
+  }
+
+  List<BarSeg> _segments(
+      ColorScheme scheme, StorageInfo? i, ScanResult? s, ScanProgress? live) {
+    final bytes = live?.bytes ?? s?.bytes;
     final out = <BarSeg>[];
-    if (s != null) {
+    var counted = 0;
+    if (bytes != null) {
       for (final c in StorageCategory.values) {
-        final bytes = s.bytes[c] ?? 0;
-        if (bytes > 0) out.add(BarSeg(id: c.name, bytes: bytes, color: c.color));
+        final b = bytes[c] ?? 0;
+        counted += b;
+        if (b > 0) out.add(BarSeg(id: c.name, bytes: b, color: c.color));
       }
-      if (i != null) {
+      if (live == null && s != null && i != null) {
         final system = i.used - s.totalBytes;
         if (system > 0) {
           out.add(BarSeg(
               id: 'system', bytes: system, color: scheme.onSurface.withValues(alpha: 0.35)));
         }
       }
-    } else if (i != null) {
-      out.add(BarSeg(id: 'used', bytes: i.used, color: scheme.primary));
     }
     if (i != null) {
-      out.add(BarSeg(id: 'free', bytes: i.free, color: scheme.surfaceContainerHighest, isFree: true));
+      final free = live != null ? math.max(i.total - counted, 0) : i.free;
+      out.add(BarSeg(
+          id: 'free', bytes: free, color: scheme.primary.withValues(alpha: 0.16), isFree: true));
     }
     return out;
   }
