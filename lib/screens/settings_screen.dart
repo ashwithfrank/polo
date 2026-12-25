@@ -1,4 +1,7 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../services/file_service.dart';
 import '../services/output_location.dart';
@@ -254,10 +257,20 @@ class SettingsScreen extends StatelessWidget {
                     title: const Text('Send feedback'),
                     subtitle: const Text('Found a problem or have an idea? Write to me'),
                     onTap: () async {
+                      // Only what helps to find a problem. It is written into the email
+                      // for the person to read, edit or delete before sending.
+                      var details = '';
+                      try {
+                        final info = await PackageInfo.fromPlatform();
+                        details = 'Polo ${info.version} (${info.buildNumber})\n'
+                            '${Platform.operatingSystem} ${Platform.operatingSystemVersion}';
+                      } catch (_) {}
                       final uri = Uri(
                         scheme: 'mailto',
                         path: Engagement.feedbackEmail,
-                        queryParameters: {'subject': 'Polo feedback'},
+                        // Built by hand: queryParameters would turn spaces into "+" in mail apps.
+                        query: 'subject=${Uri.encodeComponent('Polo feedback')}'
+                            '&body=${Uri.encodeComponent('\n\n---\nDetails to help me fix things (you can delete these lines):\n$details')}',
                       );
                       var opened = false;
                       try {

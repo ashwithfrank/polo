@@ -41,7 +41,8 @@ class VaultService {
   static String get dir => '${FileService.rootPath}/.Polo_Vault';
   static File get _metaFile => File('$dir/vault.meta');
 
-  static const _iterations = 120000;
+  // New vaults use more rounds; older vaults keep the number saved in their own file.
+  static const _iterations = 600000;
 
   static Future<bool> exists() => _metaFile.exists();
 

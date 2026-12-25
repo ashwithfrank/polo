@@ -33,6 +33,8 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
   Uint8List? _key;
   List<VaultEntry> _entries = const [];
   bool _busy = false;
+  int _failures = 0;
+  DateTime? _waitUntil;
   bool _understood = false;
   bool _hidePassword = true;
   String? _error;
@@ -138,6 +140,11 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
       setState(() => _error = 'Enter your password');
       return;
     }
+    final wait = _waitUntil?.difference(DateTime.now());
+    if (wait != null && !wait.isNegative) {
+      setState(() => _error = 'Too many wrong tries. Wait ${wait.inSeconds + 1} seconds.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -146,8 +153,18 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
       final key = await VaultService.unlock(_password.text);
       if (!mounted) return;
       if (key == null) {
-        setState(() => _error = 'Wrong password');
+        _failures++;
+        // From the third wrong try, wait a little longer each time (up to a minute).
+        if (_failures >= 3) {
+          final seconds = (5 * (1 << (_failures - 3))).clamp(5, 60);
+          _waitUntil = DateTime.now().add(Duration(seconds: seconds));
+          setState(() => _error = 'Wrong password. Wait $seconds seconds before trying again.');
+        } else {
+          setState(() => _error = 'Wrong password');
+        }
       } else {
+        _failures = 0;
+        _waitUntil = null;
         _password.clear();
         setState(() {
           _key = key;
