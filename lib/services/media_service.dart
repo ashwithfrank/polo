@@ -19,6 +19,7 @@ class MediaService {
     int? videoKbps,
     int? startMs,
     int? endMs,
+    bool h265 = false,
     void Function(int percent)? onProgress,
   }) async {
     _onProgress = onProgress;
@@ -37,6 +38,7 @@ class MediaService {
         'videoKbps': videoKbps ?? 0,
         'startMs': startMs ?? 0,
         'endMs': endMs ?? 0,
+        'h265': h265,
       });
     } on PlatformException catch (e) {
       if (e.code == 'cancelled') throw const MediaCancelled();

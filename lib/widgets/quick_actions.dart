@@ -40,6 +40,7 @@ import '../screens/trim_screen.dart';
 import '../screens/pdf_lock_screen.dart';
 import '../screens/pdf_compress_screen.dart';
 import '../screens/video_gif_screen.dart';
+import '../screens/convert_to_screen.dart';
 import '../screens/text_stats_screen.dart';
 import '../screens/find_replace_screen.dart';
 import '../screens/pdf_stamp_screen.dart';
@@ -247,11 +248,8 @@ List<_Action> _typeActions(FileItem item) {
       _Action(Icons.gif_box_outlined, 'Make a GIF', (c) => _push(c, VideoGifScreen(item: item))),
     ]);
   }
-  if (item.kind == FileKind.audio) {
-    out.add(_Action(Icons.music_note_outlined, 'Convert to M4A',
-        (c) => _push(c, MediaConvertScreen(item: item, job: MediaJob.toM4a))));
-  }
   if (item.kind == FileKind.audio || item.kind == FileKind.video) {
+    out.add(_Action(Icons.swap_horiz, 'Convert to…', (c) => _push(c, ConvertToScreen(item: item))));
     out.add(_Action(Icons.content_cut, 'Trim', (c) => _push(c, TrimScreen(item: item))));
   }
 

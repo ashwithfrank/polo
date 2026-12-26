@@ -71,7 +71,9 @@ class MediaConverter(private val activity: Activity, private val channel: Method
             }
 
             val builder = Transformer.Builder(activity)
-                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setVideoMimeType(
+                    if (args["h265"] == true) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264
+                )
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
             if (!audio && kbps > 0) {
                 builder.setEncoderFactory(

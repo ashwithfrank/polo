@@ -225,12 +225,15 @@ final List<Tool> allTools = [
   ),
   Tool(
     id: 'audio_convert',
-    title: 'Convert audio',
-    subtitle: 'MP3, WAV, OGG and FLAC to M4A',
+    title: 'Convert audio or video',
+    subtitle: 'M4A, WAV, FLAC, OGG, MP4',
     icon: Icons.music_note_outlined,
     category: ToolCategory.convert,
-    keywords: ['audio', 'convert', 'mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac', 'music'],
-    run: (c) => runMedia(c, MediaJob.toM4a),
+    keywords: [
+      'audio', 'video', 'convert', 'mp3', 'wav', 'ogg', 'opus', 'flac', 'm4a', 'aac',
+      'mp4', 'mkv', 'mov', '3gp', 'h265', 'hevc', 'music',
+    ],
+    run: runConvertTo,
   ),
   Tool(
     id: 'trim',

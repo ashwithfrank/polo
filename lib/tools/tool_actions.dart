@@ -33,6 +33,7 @@ import '../widgets/polo_message.dart';
 import '../screens/pdf_ocr_screen.dart';
 import '../screens/media_convert_screen.dart';
 import '../screens/trim_screen.dart';
+import '../screens/convert_to_screen.dart';
 import '../screens/video_gif_screen.dart';
 import '../screens/pdf_lock_screen.dart';
 import '../screens/pdf_compress_screen.dart';
@@ -408,6 +409,21 @@ Future<void> runMedia(BuildContext context, MediaJob job) async {
   await Navigator.of(context).push(
     MaterialPageRoute(builder: (_) => MediaConvertScreen(item: picked.first, job: job)),
   );
+}
+
+Future<void> runConvertTo(BuildContext context) async {
+  final picked = await Navigator.of(context).push<List<FileItem>>(
+    MaterialPageRoute(
+      builder: (_) => PickFilesScreen(
+        title: 'Choose audio or video',
+        accepts: (f) => !f.isDirectory && (f.kind == FileKind.audio || f.kind == FileKind.video),
+        single: true,
+      ),
+    ),
+  );
+  if (picked == null || picked.isEmpty || !context.mounted) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => ConvertToScreen(item: picked.first)));
 }
 
 Future<void> runTrim(BuildContext context) async {

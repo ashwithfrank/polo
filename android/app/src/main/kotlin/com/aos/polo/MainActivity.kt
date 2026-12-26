@@ -202,6 +202,40 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // WAV, FLAC and OGG files.
+        val audioChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/audioexport")
+        audioChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "formats" -> result.success(AudioWriter.formats())
+                "cancel" -> { AudioWriter.cancelled.set(true); result.success(null) }
+                "convert" -> {
+                    val input = call.argument<String>("input")
+                    val output = call.argument<String>("output")
+                    val format = call.argument<String>("format") ?: "wav"
+                    if (input == null || output == null) {
+                        result.error("bad_args", "No file was given", null)
+                        return@setMethodCallHandler
+                    }
+                    executor.execute {
+                        try {
+                            AudioWriter.convert(input, output, format) { percent ->
+                                runOnUiThread { audioChannel.invokeMethod("progress", percent) }
+                            }
+                            runOnUiThread { result.success(null) }
+                        } catch (e: AudioWriter.NoSound) {
+                            runOnUiThread { result.error("noaudio", "No sound", null) }
+                        } catch (e: AudioWriter.Cancelled) {
+                            runOnUiThread { result.error("cancelled", "Cancelled", null) }
+                        } catch (e: Throwable) {
+                            runOnUiThread { result.error("failed", e.message ?: "Couldn't convert", null) }
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // Video frames for GIFs.
         val gifChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/gif")
         gifChannel.setMethodCallHandler { call, result ->
