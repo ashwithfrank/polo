@@ -41,11 +41,10 @@ class Tool {
 
   bool get comingSoon => run == null;
 
+  /// Every word typed must appear somewhere, so "shrink video" finds
+  /// "Compress video".
   bool matches(String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    return title.toLowerCase().contains(q) ||
-        subtitle.toLowerCase().contains(q) ||
-        keywords.any((k) => k.toLowerCase().contains(q));
+    final text = [title, subtitle, category.label, ...keywords].join('\n').toLowerCase();
+    return query.toLowerCase().split(RegExp(r'\s+')).every(text.contains);
   }
 }
