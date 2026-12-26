@@ -7,6 +7,7 @@ import '../services/file_service.dart';
 import '../services/media_service.dart';
 import '../services/mp4_repair.dart';
 import '../services/output_location.dart';
+import '../widgets/confirm_stop.dart';
 import '../widgets/pdf_result.dart';
 
 /// Cut the start and end off a song, a voice note or a video.
@@ -122,6 +123,13 @@ class _TrimScreenState extends State<TrimScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Asks first, then stops the job. With [leave] the screen closes too.
+  Future<void> _stop({bool leave = false}) async {
+    if (!await confirmStop(context) || !mounted) return;
+    if (_busy) MediaService.cancel();
+    if (leave) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -129,106 +137,112 @@ class _TrimScreenState extends State<TrimScreen> {
     final saved = _savedPath;
     final keep = (_range.end - _range.start).round();
 
-    return Scaffold(
-      appBar: AppBar(title: Text(_video ? 'Trim video' : 'Trim audio')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (saved != null) ...[
-            SavedBanner(text: 'Saved ${saved.split('/').last}'),
-            const SizedBox(height: 16),
-          ],
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
+    return PopScope(
+      canPop: !_busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stop(leave: true);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(_video ? 'Trim video' : 'Trim audio')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (saved != null) ...[
+              SavedBanner(text: 'Saved ${saved.split('/').last}'),
+              const SizedBox(height: 16),
+            ],
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  _video ? Icons.movie_outlined : Icons.audiotrack_outlined,
+                  color: scheme.primary,
+                  size: 22,
+                ),
               ),
-              child: Icon(
-                _video ? Icons.movie_outlined : Icons.audiotrack_outlined,
-                color: scheme.primary,
-                size: 22,
-              ),
+              title: Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(_loaded && _length > 0 ? 'Length ${_time(_length)}' : widget.item.sizeLabel),
             ),
-            title: Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(_loaded && _length > 0 ? 'Length ${_time(_length)}' : widget.item.sizeLabel),
-          ),
-          const SizedBox(height: 16),
-          if (!_loaded)
-            Column(
-              children: [
-                const Center(child: CircularProgressIndicator()),
-                if (_repairing) ...[
-                  const SizedBox(height: 12),
-                  Text('Fixing the video so it can be trimmed…', style: muted),
+            const SizedBox(height: 16),
+            if (!_loaded)
+              Column(
+                children: [
+                  const Center(child: CircularProgressIndicator()),
+                  if (_repairing) ...[
+                    const SizedBox(height: 12),
+                    Text('Fixing the video so it can be trimmed…', style: muted),
+                  ],
                 ],
-              ],
-            )
-          else if (_length <= 0)
-            Text("Polo can't read the length of this file.", style: TextStyle(color: scheme.error))
-          else ...[
-            RangeSlider(
-              min: 0,
-              max: _length.toDouble(),
-              values: _range,
-              labels: RangeLabels(_time(_range.start), _time(_range.end)),
-              onChanged: _busy || saved != null
-                  ? null
-                  : (v) {
-                      final max = _length.toDouble();
-                      final start = ((v.start / 100).roundToDouble() * 100).clamp(0.0, max);
-                      final end = ((v.end / 100).roundToDouble() * 100).clamp(start, max);
-                      setState(() => _range = RangeValues(start, end));
-                    },
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Start ${_time(_range.start)}'),
-                Text('End ${_time(_range.end)}'),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text('The new file will be ${_time(keep)} long.', style: muted),
-            const SizedBox(height: 4),
-            Text(
-              _video
-                  ? 'Saved as an MP4. Everything outside the two handles is removed.'
-                  : 'Saved as an M4A. Everything outside the two handles is removed.',
-              style: muted,
-            ),
+              )
+            else if (_length <= 0)
+              Text("Polo can't read the length of this file.", style: TextStyle(color: scheme.error))
+            else ...[
+              RangeSlider(
+                min: 0,
+                max: _length.toDouble(),
+                values: _range,
+                labels: RangeLabels(_time(_range.start), _time(_range.end)),
+                onChanged: _busy || saved != null
+                    ? null
+                    : (v) {
+                        final max = _length.toDouble();
+                        final start = ((v.start / 100).roundToDouble() * 100).clamp(0.0, max);
+                        final end = ((v.end / 100).roundToDouble() * 100).clamp(start, max);
+                        setState(() => _range = RangeValues(start, end));
+                      },
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Start ${_time(_range.start)}'),
+                  Text('End ${_time(_range.end)}'),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text('The new file will be ${_time(keep)} long.', style: muted),
+              const SizedBox(height: 4),
+              Text(
+                _video
+                    ? 'Saved as an MP4. Everything outside the two handles is removed.'
+                    : 'Saved as an M4A. Everything outside the two handles is removed.',
+                style: muted,
+              ),
+            ],
+            if (_busy) ...[
+              const SizedBox(height: 24),
+              LinearProgressIndicator(value: _percent == 0 ? null : _percent / 100),
+              const SizedBox(height: 8),
+              Text('Working… $_percent%', style: muted),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(_error!, style: TextStyle(color: scheme.error)),
+            ],
           ],
-          if (_busy) ...[
-            const SizedBox(height: 24),
-            LinearProgressIndicator(value: _percent == 0 ? null : _percent / 100),
-            const SizedBox(height: 8),
-            Text('Working… $_percent%', style: muted),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Text(_error!, style: TextStyle(color: scheme.error)),
-          ],
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: saved != null
-              ? SavedActions(openPath: saved)
-              : _busy
-                  ? OutlinedButton(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      onPressed: MediaService.cancel,
-                      child: const Text('Cancel'),
-                    )
-                  : FilledButton(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      onPressed: !_loaded || _length <= 0 || keep < 500 ? null : _run,
-                      child: const Text('Save trimmed copy'),
-                    ),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: saved != null
+                ? SavedActions(openPath: saved)
+                : _busy
+                    ? OutlinedButton(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                        onPressed: _stop,
+                        child: const Text('Cancel'),
+                      )
+                    : FilledButton(
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                        onPressed: !_loaded || _length <= 0 || keep < 500 ? null : _run,
+                        child: const Text('Save trimmed copy'),
+                      ),
+          ),
         ),
       ),
     );

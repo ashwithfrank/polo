@@ -12,6 +12,7 @@ import '../services/mp4_repair.dart';
 import '../services/output_location.dart';
 import '../utils/format.dart';
 import '../widgets/cockpit.dart';
+import '../widgets/confirm_stop.dart';
 import '../widgets/pdf_result.dart';
 
 /// Pick up to 10 seconds of a video and save it as a GIF.
@@ -276,6 +277,13 @@ class _VideoGifScreenState extends State<VideoGifScreen> {
     );
   }
 
+  /// Asks first, then stops the job. With [leave] the screen closes too.
+  Future<void> _stop({bool leave = false}) async {
+    if (!await confirmStop(context) || !mounted) return;
+    if (_busy) _gif.cancel();
+    if (leave) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -283,93 +291,99 @@ class _VideoGifScreenState extends State<VideoGifScreen> {
     final saved = _savedPath;
     final length = _range.end - _range.start;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Video to GIF')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (saved != null) ...[
-            SavedBanner(text: 'Saved ${saved.split('/').last} · ${formatBytes(_savedSize)}'),
-            const SizedBox(height: 16),
-            Image.file(File(saved), height: 260),
-          ] else ...[
-            Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 12),
-            if (!_loaded)
-              const Center(child: CircularProgressIndicator())
-            else if (_length <= 0)
-              Text("Polo can't read the length of this video.",
-                  style: TextStyle(color: scheme.error))
-            else ...[
-              _preview(scheme),
+    return PopScope(
+      canPop: !_busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stop(leave: true);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Video to GIF')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (saved != null) ...[
+              SavedBanner(text: 'Saved ${saved.split('/').last} · ${formatBytes(_savedSize)}'),
+              const SizedBox(height: 16),
+              Image.file(File(saved), height: 260),
+            ] else ...[
+              Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 12),
+              if (!_loaded)
+                const Center(child: CircularProgressIndicator())
+              else if (_length <= 0)
+                Text("Polo can't read the length of this video.",
+                    style: TextStyle(color: scheme.error))
+              else ...[
+                _preview(scheme),
+                const SizedBox(height: 8),
+                RangeSlider(
+                  min: 0,
+                  max: _length.toDouble(),
+                  values: _range,
+                  onChangeStart: _busy ? null : (_) {
+                    _dragging = true;
+                    _player?.pause();
+                  },
+                  onChanged: _busy
+                      ? null
+                      : (v) {
+                          final movedStart = v.start != _range.start;
+                          setState(() => _range = _fit(v.start, v.end, movedStart));
+                          _seek(movedStart ? _range.start : _range.end);
+                        },
+                  onChangeEnd: _busy
+                      ? null
+                      : (_) {
+                          _dragging = false;
+                          _playClip();
+                        },
+                ),
+                _edge('Start', _range.start, isStart: true),
+                _edge('End', _range.end, isStart: false),
+                Text('Clip length ${_time(length)} (10 seconds at most).', style: muted),
+                const SizedBox(height: 8),
+                CockpitPanel(
+                  margin: const EdgeInsets.symmetric(vertical: 8),
+                  title: 'GIF settings',
+                  children: [
+                    _chips('Size (longest side)', const [(240, 'Small'), (360, 'Medium'), (480, 'Large')],
+                        _side, (v) => _side = v),
+                    _chips('Frames a second', const [(8, '8'), (10, '10'), (15, '15')], _fps,
+                        (v) => _fps = v),
+                  ],
+                ),
+                Text('Longer, larger and smoother GIFs take more time and space.', style: muted),
+              ],
+            ],
+            if (_busy) ...[
+              const SizedBox(height: 20),
+              LinearProgressIndicator(value: _percent == 0 ? null : _percent / 100),
               const SizedBox(height: 8),
-              RangeSlider(
-                min: 0,
-                max: _length.toDouble(),
-                values: _range,
-                onChangeStart: _busy ? null : (_) {
-                  _dragging = true;
-                  _player?.pause();
-                },
-                onChanged: _busy
-                    ? null
-                    : (v) {
-                        final movedStart = v.start != _range.start;
-                        setState(() => _range = _fit(v.start, v.end, movedStart));
-                        _seek(movedStart ? _range.start : _range.end);
-                      },
-                onChangeEnd: _busy
-                    ? null
-                    : (_) {
-                        _dragging = false;
-                        _playClip();
-                      },
-              ),
-              _edge('Start', _range.start, isStart: true),
-              _edge('End', _range.end, isStart: false),
-              Text('Clip length ${_time(length)} (10 seconds at most).', style: muted),
-              const SizedBox(height: 8),
-              CockpitPanel(
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                title: 'GIF settings',
-                children: [
-                  _chips('Size (longest side)', const [(240, 'Small'), (360, 'Medium'), (480, 'Large')],
-                      _side, (v) => _side = v),
-                  _chips('Frames a second', const [(8, '8'), (10, '10'), (15, '15')], _fps,
-                      (v) => _fps = v),
-                ],
-              ),
-              Text('Longer, larger and smoother GIFs take more time and space.', style: muted),
+              Text('Making the GIF… $_percent%', style: muted),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(_error!, style: TextStyle(color: scheme.error)),
             ],
           ],
-          if (_busy) ...[
-            const SizedBox(height: 20),
-            LinearProgressIndicator(value: _percent == 0 ? null : _percent / 100),
-            const SizedBox(height: 8),
-            Text('Making the GIF… $_percent%', style: muted),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Text(_error!, style: TextStyle(color: scheme.error)),
-          ],
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: saved != null
-              ? SavedActions(openPath: saved)
-              : _busy
-                  ? OutlinedButton(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      onPressed: _gif.cancel,
-                      child: const Text('Cancel'),
-                    )
-                  : FilledButton(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      onPressed: !_loaded || _length <= 0 ? null : _run,
-                      child: const Text('Make GIF'),
-                    ),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: saved != null
+                ? SavedActions(openPath: saved)
+                : _busy
+                    ? OutlinedButton(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                        onPressed: _stop,
+                        child: const Text('Cancel'),
+                      )
+                    : FilledButton(
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                        onPressed: !_loaded || _length <= 0 ? null : _run,
+                        child: const Text('Make GIF'),
+                      ),
+          ),
         ),
       ),
     );
