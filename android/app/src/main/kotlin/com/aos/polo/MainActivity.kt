@@ -168,6 +168,40 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        // Making a PDF smaller.
+        val compressChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/pdfcompress")
+        compressChannel.setMethodCallHandler { call, result ->
+            val input = call.argument<String>("input")
+            val output = call.argument<String>("output")
+            if (call.method != "compress") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            if (input == null || output == null) {
+                result.error("bad_args", "No file was given", null)
+                return@setMethodCallHandler
+            }
+            val dpi = call.argument<Int>("dpi") ?: 120
+            val quality = call.argument<Int>("quality") ?: 65
+            executor.execute {
+                try {
+                    PdfCompress.compress(this, input, output, dpi, quality) { page, total ->
+                        runOnUiThread {
+                            compressChannel.invokeMethod("progress", mapOf("page" to page, "total" to total))
+                        }
+                    }
+                    runOnUiThread { result.success(null) }
+                } catch (e: SecurityException) {
+                    runOnUiThread { result.error("locked", "This PDF has a password", null) }
+                } catch (e: OutOfMemoryError) {
+                    runOnUiThread { result.error("memory", "Not enough memory", null) }
+                } catch (e: Throwable) {
+                    runOnUiThread { result.error("failed", e.message ?: "Couldn't compress this PDF", null) }
+                }
+            }
+        }
+
         // Password-protected ZIP files.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/ziptool")
             .setMethodCallHandler { call, result ->

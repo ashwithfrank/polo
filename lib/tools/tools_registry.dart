@@ -143,6 +143,15 @@ final List<Tool> allTools = [
     run: runImagesToPdf,
   ),
   Tool(
+    id: 'pdf_compress',
+    title: 'Compress PDF',
+    subtitle: 'Make scans smaller',
+    icon: Icons.compress,
+    category: ToolCategory.documents,
+    keywords: ['pdf', 'compress', 'shrink', 'smaller', 'size', 'reduce', 'scan', 'scanned'],
+    run: runPdfCompress,
+  ),
+  Tool(
     id: 'merge_pdf',
     title: 'Merge PDFs',
     subtitle: 'Join PDFs into one',

@@ -38,6 +38,7 @@ import '../screens/media_convert_screen.dart';
 import '../services/settings_controller.dart';
 import '../screens/trim_screen.dart';
 import '../screens/pdf_lock_screen.dart';
+import '../screens/pdf_compress_screen.dart';
 import '../screens/text_stats_screen.dart';
 import '../screens/find_replace_screen.dart';
 import '../screens/pdf_stamp_screen.dart';
@@ -254,6 +255,7 @@ List<_Action> _typeActions(FileItem item) {
 
   if (item.kind == FileKind.pdf) {
     out.addAll([
+      _Action(Icons.compress, 'Compress', (c) => _push(c, PdfCompressScreen(item: item))),
       _Action(Icons.call_split, 'Split', (c) => _push(c, PdfSplitScreen(item: item))),
       _Action(Icons.view_carousel_outlined, 'Organize pages',
           (c) => _push(c, PdfOrganizeScreen(item: item))),

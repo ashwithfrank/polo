@@ -34,6 +34,7 @@ import '../screens/pdf_ocr_screen.dart';
 import '../screens/media_convert_screen.dart';
 import '../screens/trim_screen.dart';
 import '../screens/pdf_lock_screen.dart';
+import '../screens/pdf_compress_screen.dart';
 import '../screens/text_stats_screen.dart';
 import '../screens/find_replace_screen.dart';
 import '../screens/pdf_stamp_screen.dart';
@@ -325,6 +326,14 @@ Future<List<FileItem>?> _pickPdfs(
     MaterialPageRoute(
       builder: (_) => PickFilesScreen(title: title, accepts: _isPdf, single: single),
     ),
+  );
+}
+
+Future<void> runPdfCompress(BuildContext context) async {
+  final picked = await _pickPdfs(context, title: 'Choose a PDF', single: true);
+  if (picked == null || picked.isEmpty || !context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => PdfCompressScreen(item: picked.first)),
   );
 }
 
