@@ -202,6 +202,37 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // Video frames for GIFs.
+        val gifChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/gif")
+        gifChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "cancel" -> { GifFrames.cancelled.set(true); result.success(null) }
+                "frames" -> {
+                    val input = call.argument<String>("input")
+                    val outDir = call.argument<String>("outDir")
+                    if (input == null || outDir == null) {
+                        result.error("bad_args", "No file was given", null)
+                        return@setMethodCallHandler
+                    }
+                    val startMs = call.argument<Number>("startMs")?.toLong() ?: 0L
+                    val count = call.argument<Int>("count") ?: 2
+                    val fps = call.argument<Int>("fps") ?: 10
+                    val maxSide = call.argument<Int>("maxSide") ?: 360
+                    executor.execute {
+                        try {
+                            val info = GifFrames.extract(input, outDir, startMs, count, fps, maxSide) { n ->
+                                runOnUiThread { gifChannel.invokeMethod("progress", n) }
+                            }
+                            runOnUiThread { result.success(info) }
+                        } catch (e: Throwable) {
+                            runOnUiThread { result.error("failed", e.message ?: "Couldn't read this video", null) }
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // Password-protected ZIP files.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/ziptool")
             .setMethodCallHandler { call, result ->

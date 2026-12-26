@@ -39,6 +39,7 @@ import '../services/settings_controller.dart';
 import '../screens/trim_screen.dart';
 import '../screens/pdf_lock_screen.dart';
 import '../screens/pdf_compress_screen.dart';
+import '../screens/video_gif_screen.dart';
 import '../screens/text_stats_screen.dart';
 import '../screens/find_replace_screen.dart';
 import '../screens/pdf_stamp_screen.dart';
@@ -243,6 +244,7 @@ List<_Action> _typeActions(FileItem item) {
           (c) => _push(c, MediaConvertScreen(item: item, job: MediaJob.compressVideo))),
       _Action(Icons.audiotrack_outlined, 'Save the sound',
           (c) => _push(c, MediaConvertScreen(item: item, job: MediaJob.videoToAudio))),
+      _Action(Icons.gif_box_outlined, 'Make a GIF', (c) => _push(c, VideoGifScreen(item: item))),
     ]);
   }
   if (item.kind == FileKind.audio) {

@@ -215,6 +215,15 @@ final List<Tool> allTools = [
     run: (c) => runMedia(c, MediaJob.videoToAudio),
   ),
   Tool(
+    id: 'video_to_gif',
+    title: 'Video to GIF',
+    subtitle: 'Up to 10 seconds',
+    icon: Icons.gif_box_outlined,
+    category: ToolCategory.convert,
+    keywords: ['video', 'gif', 'animation', 'clip', 'meme', 'sticker'],
+    run: runVideoToGif,
+  ),
+  Tool(
     id: 'audio_convert',
     title: 'Convert audio',
     subtitle: 'MP3, WAV, OGG and FLAC to M4A',

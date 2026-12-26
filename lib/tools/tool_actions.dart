@@ -33,6 +33,7 @@ import '../widgets/polo_message.dart';
 import '../screens/pdf_ocr_screen.dart';
 import '../screens/media_convert_screen.dart';
 import '../screens/trim_screen.dart';
+import '../screens/video_gif_screen.dart';
 import '../screens/pdf_lock_screen.dart';
 import '../screens/pdf_compress_screen.dart';
 import '../screens/text_stats_screen.dart';
@@ -421,6 +422,21 @@ Future<void> runTrim(BuildContext context) async {
   );
   if (picked == null || picked.isEmpty || !context.mounted) return;
   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrimScreen(item: picked.first)));
+}
+
+Future<void> runVideoToGif(BuildContext context) async {
+  final picked = await Navigator.of(context).push<List<FileItem>>(
+    MaterialPageRoute(
+      builder: (_) => PickFilesScreen(
+        title: 'Choose a video',
+        accepts: (f) => !f.isDirectory && f.kind == FileKind.video,
+        single: true,
+      ),
+    ),
+  );
+  if (picked == null || picked.isEmpty || !context.mounted) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => VideoGifScreen(item: picked.first)));
 }
 
 Future<void> runPdfLock(BuildContext context) async {
