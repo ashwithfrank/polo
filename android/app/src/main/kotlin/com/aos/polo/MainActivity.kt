@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
         mediaChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "convert" -> converter.convert(call.arguments as Map<*, *>, result)
+                "join" -> converter.join(call.arguments as Map<*, *>, result)
                 "duration" -> result.success(converter.duration(call.argument<String>("path") ?: ""))
                 "cancel" -> {
                     converter.cancel()

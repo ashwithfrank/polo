@@ -6,8 +6,14 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.transformer.Effects
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -84,44 +90,132 @@ class MediaConverter(private val activity: Activity, private val channel: Method
                         .build()
                 )
             }
-            val t = builder.addListener(object : Transformer.Listener {
-                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                    val r = pending
-                    finish()
-                    r?.success(null)
-                }
-
-                override fun onError(
-                    composition: Composition,
-                    exportResult: ExportResult,
-                    exportException: ExportException
-                ) {
-                    val r = pending
-                    finish()
-                    File(output).delete()
-                    r?.error("failed", "${exportException.errorCodeName}: ${exportException.message}", null)
-                }
-            }).build()
+            val t = builder.addListener(listener(output)).build()
             transformer = t
             pending = result
             t.start(item.build(), output)
-
-            val holder = ProgressHolder()
-            val tick = object : Runnable {
-                override fun run() {
-                    val cur = transformer ?: return
-                    if (cur.getProgress(holder) != Transformer.PROGRESS_STATE_NOT_STARTED) {
-                        channel.invokeMethod("progress", holder.progress)
-                    }
-                    main.postDelayed(this, 400)
-                }
-            }
-            poll = tick
-            main.postDelayed(tick, 400)
+            watchProgress()
         } catch (e: Exception) {
             finish()
             result.error("failed", "${e.javaClass.simpleName}: ${e.message}", null)
         }
+    }
+
+    /** Puts several videos, or several songs, one after another into a single file. */
+    fun join(args: Map<*, *>, result: MethodChannel.Result) {
+        if (transformer != null) {
+            result.error("busy", "Another conversion is running", null)
+            return
+        }
+        val inputs = (args["inputs"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+        val output = args["output"] as? String
+        if (inputs.size < 2 || output == null) {
+            result.error("args", "Missing file", null)
+            return
+        }
+        val audio = args["audio"] == true
+
+        try {
+            File(output).delete()
+            val sound = inputs.map { hasSound(it) }
+            if (audio && sound.any { !it }) {
+                result.error("noaudio", "No sound", null)
+                return
+            }
+            // Every video is fitted into the shape of the first one, with black bars if needed.
+            val size = if (audio) null else frameSize(inputs.first())
+
+            val items = inputs.map { path ->
+                // Songs and clips are recorded in different ways, so the sound is
+                // brought to one speed and to stereo before joining.
+                val speed = SonicAudioProcessor().apply { setOutputSampleRateHz(48_000) }
+                val stereo = ChannelMixingAudioProcessor().apply {
+                    putChannelMixingMatrix(ChannelMixingMatrix.create(1, 2))
+                    putChannelMixingMatrix(ChannelMixingMatrix.create(2, 2))
+                }
+                val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(File(path))))
+                if (audio) item.setRemoveVideo(true)
+                val picture: List<Effect> = if (size == null) listOf() else listOf(
+                    Presentation.createForWidthAndHeight(
+                        size.first, size.second, Presentation.LAYOUT_SCALE_TO_FIT
+                    )
+                )
+                // Added silence goes through the same steps, so it matches too.
+                val soundSteps: List<AudioProcessor> = listOf(speed, stereo)
+                item.setEffects(Effects(soundSteps, picture))
+                item.build()
+            }
+
+            val composition = Composition.Builder(listOf(EditedMediaItemSequence(items)))
+                // Silence is added for clips without sound when others have it.
+                .experimentalSetForceAudioTrack(sound.any { it } && sound.any { !it })
+                .build()
+
+            val t = Transformer.Builder(activity)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(listener(output))
+                .build()
+            transformer = t
+            pending = result
+            t.start(composition, output)
+            watchProgress()
+        } catch (e: Exception) {
+            finish()
+            result.error("failed", "${e.javaClass.simpleName}: ${e.message}", null)
+        }
+    }
+
+    /** The picture size of a video as it is shown, rounded to even numbers. */
+    private fun frameSize(path: String): Pair<Int, Int>? {
+        val r = MediaMetadataRetriever()
+        return try {
+            r.setDataSource(path)
+            fun number(key: Int) = r.extractMetadata(key)?.toIntOrNull() ?: 0
+            var w = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+            var h = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+            val turn = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+            if (turn == 90 || turn == 270) w = h.also { h = w }
+            if (w > 1 && h > 1) Pair(w / 2 * 2, h / 2 * 2) else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            try { r.release() } catch (e: Exception) {}
+        }
+    }
+
+    private fun listener(output: String) = object : Transformer.Listener {
+        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+            val r = pending
+            finish()
+            r?.success(null)
+        }
+
+        override fun onError(
+            composition: Composition,
+            exportResult: ExportResult,
+            exportException: ExportException
+        ) {
+            val r = pending
+            finish()
+            File(output).delete()
+            r?.error("failed", "${exportException.errorCodeName}: ${exportException.message}", null)
+        }
+    }
+
+    private fun watchProgress() {
+        val holder = ProgressHolder()
+        val tick = object : Runnable {
+            override fun run() {
+                val cur = transformer ?: return
+                if (cur.getProgress(holder) != Transformer.PROGRESS_STATE_NOT_STARTED) {
+                    channel.invokeMethod("progress", holder.progress)
+                }
+                main.postDelayed(this, 400)
+            }
+        }
+        poll = tick
+        main.postDelayed(tick, 400)
     }
 
     /** True when the file has a sound track (or can't be checked). */

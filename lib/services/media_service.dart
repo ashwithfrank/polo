@@ -55,6 +55,41 @@ class MediaService {
     }
   }
 
+  /// Puts [inputs] one after another into [output].
+  static Future<void> join({
+    required List<String> inputs,
+    required String output,
+    required bool audioOnly,
+    void Function(int percent)? onProgress,
+  }) async {
+    _onProgress = onProgress;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'progress') {
+        final v = call.arguments;
+        if (v is num) _onProgress?.call(v.round().clamp(0, 100));
+      }
+    });
+    try {
+      await _channel.invokeMethod<void>('join', {
+        'inputs': inputs,
+        'output': output,
+        'audio': audioOnly,
+      });
+    } on PlatformException catch (e) {
+      if (e.code == 'cancelled') throw const MediaCancelled();
+      if (e.code == 'noaudio') throw const FormatException('One of these files has no sound');
+      throw FormatException(
+        e.code == 'busy'
+            ? 'Another conversion is running'
+            : "Couldn't join these files. One of them may use a format this phone can't read.",
+      );
+    } on MissingPluginException {
+      throw const FormatException('Joining needs the latest Polo build');
+    } finally {
+      _onProgress = null;
+    }
+  }
+
   /// The length of an audio or video file in milliseconds, or 0 if unknown.
   static Future<int> duration(String path) async {
     try {

@@ -41,6 +41,7 @@ import '../screens/pdf_lock_screen.dart';
 import '../screens/pdf_compress_screen.dart';
 import '../screens/video_gif_screen.dart';
 import '../screens/convert_to_screen.dart';
+import '../screens/join_screen.dart';
 import '../screens/text_stats_screen.dart';
 import '../screens/find_replace_screen.dart';
 import '../screens/pdf_stamp_screen.dart';
@@ -250,6 +251,8 @@ List<_Action> _typeActions(FileItem item) {
   }
   if (item.kind == FileKind.audio || item.kind == FileKind.video) {
     out.add(_Action(Icons.swap_horiz, 'Convert to…', (c) => _push(c, ConvertToScreen(item: item))));
+    out.add(_Action(Icons.merge_type, 'Join with…',
+        (c) => _push(c, JoinScreen(files: [item], video: item.kind == FileKind.video))));
     out.add(_Action(Icons.content_cut, 'Trim', (c) => _push(c, TrimScreen(item: item))));
   }
 

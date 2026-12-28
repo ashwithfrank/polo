@@ -33,6 +33,7 @@ import '../widgets/polo_message.dart';
 import '../screens/pdf_ocr_screen.dart';
 import '../screens/media_convert_screen.dart';
 import '../screens/trim_screen.dart';
+import '../screens/join_screen.dart';
 import '../screens/convert_to_screen.dart';
 import '../screens/video_gif_screen.dart';
 import '../screens/pdf_lock_screen.dart';
@@ -424,6 +425,20 @@ Future<void> runConvertTo(BuildContext context) async {
   if (picked == null || picked.isEmpty || !context.mounted) return;
   await Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => ConvertToScreen(item: picked.first)));
+}
+
+Future<void> runJoin(BuildContext context, {required bool video}) async {
+  final picked = await Navigator.of(context).push<List<FileItem>>(
+    MaterialPageRoute(
+      builder: (_) => PickFilesScreen(
+        title: video ? 'Choose videos' : 'Choose audio files',
+        accepts: (f) => !f.isDirectory && f.kind == (video ? FileKind.video : FileKind.audio),
+      ),
+    ),
+  );
+  if (picked == null || picked.isEmpty || !context.mounted) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => JoinScreen(files: picked, video: video)));
 }
 
 Future<void> runTrim(BuildContext context) async {
