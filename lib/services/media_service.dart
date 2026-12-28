@@ -81,7 +81,8 @@ class MediaService {
       throw FormatException(
         e.code == 'busy'
             ? 'Another conversion is running'
-            : "Couldn't join these files. One of them may use a format this phone can't read.",
+            : "Couldn't join these files. One of them may use a format this phone can't read."
+                '\n\n${e.message ?? ''}',
       );
     } on MissingPluginException {
       throw const FormatException('Joining needs the latest Polo build');

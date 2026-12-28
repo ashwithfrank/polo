@@ -130,8 +130,8 @@ class MediaConverter(private val activity: Activity, private val channel: Method
                 // brought to one speed and to stereo before joining.
                 val speed = SonicAudioProcessor().apply { setOutputSampleRateHz(48_000) }
                 val stereo = ChannelMixingAudioProcessor().apply {
-                    putChannelMixingMatrix(ChannelMixingMatrix.create(1, 2))
-                    putChannelMixingMatrix(ChannelMixingMatrix.create(2, 2))
+                    putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(1, 2))
+                    putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(2, 2))
                 }
                 val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(File(path))))
                 if (audio) item.setRemoveVideo(true)
@@ -146,10 +146,13 @@ class MediaConverter(private val activity: Activity, private val channel: Method
                 item.build()
             }
 
-            val composition = Composition.Builder(listOf(EditedMediaItemSequence(items)))
-                // Silence is added for clips without sound when others have it.
-                .experimentalSetForceAudioTrack(sound.any { it } && sound.any { !it })
-                .build()
+            // With both kinds of track, silence is added for clips that have no sound.
+            val sequence = when {
+                audio -> EditedMediaItemSequence.withAudioFrom(items)
+                sound.any { it } -> EditedMediaItemSequence.withAudioAndVideoFrom(items)
+                else -> EditedMediaItemSequence.withVideoFrom(items)
+            }
+            val composition = Composition.Builder(listOf(sequence)).build()
 
             val t = Transformer.Builder(activity)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
