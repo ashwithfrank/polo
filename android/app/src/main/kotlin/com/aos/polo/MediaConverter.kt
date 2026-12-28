@@ -95,7 +95,7 @@ class MediaConverter(private val activity: Activity, private val channel: Method
             pending = result
             t.start(item.build(), output)
             watchProgress()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             finish()
             result.error("failed", "${e.javaClass.simpleName}: ${e.message}", null)
         }
@@ -160,7 +160,7 @@ class MediaConverter(private val activity: Activity, private val channel: Method
             pending = result
             t.start(composition, output)
             watchProgress()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             finish()
             result.error("failed", "${e.javaClass.simpleName}: ${e.message}", null)
         }
