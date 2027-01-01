@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'motion.dart';
 
-/// Polo's own replacement for the snackbar. A small ball pops up at the bottom
+/// Polo's own replacement for the snackbar. A small ball drops in at the top
 /// centre, stretches out to the left and right into the message, stays for a
 /// few seconds, then folds back into a ball and disappears.
 ///
@@ -123,9 +123,8 @@ class _PoloMessageState extends State<_PoloMessage> with SingleTickerProviderSta
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final keyboard = media.viewInsets.bottom;
-    // Sits above the bottom navigation bar, or above the keyboard.
-    final bottom = keyboard > 0 ? keyboard + 16 : media.padding.bottom + 92;
+    // Sits just below the top bar, clear of the buttons at the bottom.
+    final top = media.padding.top + kToolbarHeight + 8;
     final maxWidth = media.size.width - 32;
 
     final text = Text(
@@ -138,15 +137,15 @@ class _PoloMessageState extends State<_PoloMessage> with SingleTickerProviderSta
     return Positioned(
       left: 16,
       right: 16,
-      bottom: bottom,
+      top: top,
       child: Align(
-        alignment: Alignment.bottomCenter,
+        alignment: Alignment.topCenter,
         child: Semantics(
           liveRegion: true,
           label: widget.message,
           child: SlideTransition(
             position: Tween<Offset>(
-              begin: const Offset(0, 1),
+              begin: const Offset(0, -1),
               end: Offset.zero,
             ).animate(_rise),
             child: ScaleTransition(
