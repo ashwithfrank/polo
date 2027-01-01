@@ -18,6 +18,7 @@ import 'image_page.dart';
 import 'pdf_page.dart';
 import 'text_page.dart';
 import 'video_page.dart';
+import '../../services/safe_write.dart';
 
 const _textExtensions = {
   'txt', 'md', 'csv', 'log', 'json', 'xml', 'html', 'htm', 'css', 'js', 'ts',
@@ -88,7 +89,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
     try {
       await Directory(_saveFolder).create(recursive: true);
       final target = await FileService().uniquePath(_saveFolder, item.name);
-      await File(item.path).copy(target);
+      await SafeWrite.copy(item.path, target);
       await OutputLocation.announce(target);
       if (!mounted) return;
       setState(() => _saved.add(item.path));

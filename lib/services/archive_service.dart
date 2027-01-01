@@ -5,6 +5,7 @@ import 'package:archive/archive_io.dart';
 
 import '../models/file_item.dart';
 import 'file_service.dart';
+import 'safe_write.dart';
 
 /// What to do when the folder a ZIP would extract into already exists.
 enum ZipConflict {
@@ -54,7 +55,7 @@ class ArchiveService {
 
     final paths = [for (final i in items) i.path];
     final isDir = [for (final i in items) i.isDirectory];
-    await Isolate.run(() => _zipSync(paths, isDir, outPath));
+    await SafeWrite.file(outPath, (temp) => _zip(paths, isDir, temp));
     return outPath;
   }
 
@@ -119,6 +120,10 @@ class ArchiveService {
     }
   }
 }
+
+/// Kept outside the class so the background task carries only these values.
+Future<void> _zip(List<String> paths, List<bool> isDir, String outPath) =>
+    Isolate.run(() => _zipSync(paths, isDir, outPath));
 
 Future<void> _zipSync(List<String> paths, List<bool> isDir, String outPath) async {
   final encoder = ZipFileEncoder();

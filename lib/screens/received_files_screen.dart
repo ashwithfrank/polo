@@ -8,6 +8,7 @@ import '../widgets/file_tile.dart';
 import '../widgets/open_file.dart';
 import '../widgets/polo_message.dart';
 import '../widgets/progress_dialog.dart';
+import '../services/safe_write.dart';
 
 /// Files another app shared with Polo. Open them, or keep a copy in Downloads.
 class ReceivedFilesScreen extends StatefulWidget {
@@ -40,7 +41,7 @@ class _ReceivedFilesScreenState extends State<ReceivedFilesScreen> {
             detail.value = '${i + 1} of ${widget.items.length} · ${item.name}';
             try {
               final target = await files.uniquePath(_folder, item.name);
-              await File(item.path).copy(target);
+              await SafeWrite.copy(item.path, target);
               done++;
             } on FileSystemException catch (e) {
               error = e.osError?.message ?? e.message;

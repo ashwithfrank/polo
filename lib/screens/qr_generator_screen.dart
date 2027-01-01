@@ -9,6 +9,7 @@ import '../services/file_service.dart';
 import '../services/qr_service.dart';
 import '../widgets/polo_message.dart';
 import '../services/output_location.dart';
+import '../services/safe_write.dart';
 
 enum _Type { text, wifi, contact, email, phone }
 
@@ -104,7 +105,7 @@ class _QrGeneratorScreenState extends State<QrGeneratorScreen> {
     );
     await Directory(dir).create(recursive: true);
     final path = await FileService().uniquePath(dir, 'QR code.png');
-    await File(path).writeAsBytes(_png!, flush: true);
+    await SafeWrite.bytes(path, _png!);
     OutputLocation.announce(path);
     return path;
   }

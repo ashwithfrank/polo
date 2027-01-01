@@ -5,6 +5,7 @@ import '../services/file_service.dart';
 import '../services/output_location.dart';
 import '../services/zip_tool_service.dart';
 import '../widgets/pdf_result.dart';
+import '../services/safe_write.dart';
 
 /// Zips files and folders into a ZIP that needs a password (AES-256).
 class ZipProtectScreen extends StatefulWidget {
@@ -63,7 +64,10 @@ class _ZipProtectScreenState extends State<ZipProtectScreen> {
           throw const FormatException("Can't save the ZIP inside a folder you're zipping");
         }
       }
-      await ZipToolService.create([for (final i in widget.items) i.path], out, pw);
+      await SafeWrite.file(
+        out,
+        (temp) => ZipToolService.create([for (final i in widget.items) i.path], temp, pw),
+      );
       if (!mounted) return;
       setState(() => _savedPath = out);
     } on FormatException catch (e) {

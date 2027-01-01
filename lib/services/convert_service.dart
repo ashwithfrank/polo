@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import '../models/file_item.dart';
 import 'file_service.dart';
 import './output_location.dart';
+import 'safe_write.dart';
 
 enum ImageTarget { png, jpg, webp, bmp, gif, ico, tiff }
 
@@ -105,7 +106,7 @@ class ConvertService {
     );
     final bytes = await encode(item, out, quality, maxSide);
 
-    await File(outPath).writeAsBytes(bytes, flush: true);
+    await SafeWrite.bytes(outPath, bytes);
     OutputLocation.announce(outPath);
     return ConvertResult(path: outPath, bytes: bytes.length);
   }

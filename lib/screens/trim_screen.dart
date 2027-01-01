@@ -9,6 +9,7 @@ import '../services/mp4_repair.dart';
 import '../services/output_location.dart';
 import '../widgets/confirm_stop.dart';
 import '../widgets/pdf_result.dart';
+import '../services/safe_write.dart';
 
 /// Cut the start and end off a song, a voice note or a video.
 class TrimScreen extends StatefulWidget {
@@ -100,16 +101,16 @@ class _TrimScreenState extends State<TrimScreen> {
     try {
       final dir = await OutputLocation.resolve(item.parentPath, OutputKind.media);
       final out = await FileService().uniquePath(dir, '$base (trimmed).${_video ? 'mp4' : 'm4a'}');
-      await MediaService.convert(
+      await SafeWrite.file(out, (temp) => MediaService.convert(
         input: _source,
-        output: out,
+        output: temp,
         audioOnly: !_video,
         startMs: _range.start.round(),
         endMs: _range.end.round(),
         onProgress: (p) {
           if (mounted) setState(() => _percent = p);
         },
-      );
+      ));
       OutputLocation.announce(out);
       if (!mounted) return;
       setState(() => _savedPath = out);

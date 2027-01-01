@@ -8,6 +8,7 @@ import '../models/file_item.dart';
 import '../services/file_service.dart';
 import '../widgets/pdf_result.dart';
 import '../widgets/polo_message.dart';
+import '../services/safe_write.dart';
 
 const textExtensions = {
   'txt', 'md', 'markdown', 'csv', 'log', 'json', 'xml', 'html', 'htm', 'css', 'js', 'ts',
@@ -87,7 +88,7 @@ class _FindReplaceScreenState extends State<FindReplaceScreen> {
         final text = await File(f.path).readAsString();
         final result = text.replaceAll(re, replace);
         if (_overwrite) {
-          await File(f.path).writeAsString(result, flush: true);
+          await SafeWrite.text(f.path, result);
           folder = f.parentPath;
         } else {
           final dot = f.name.lastIndexOf('.');
@@ -95,7 +96,7 @@ class _FindReplaceScreenState extends State<FindReplaceScreen> {
               ? '${f.name.substring(0, dot)} (edited)${f.name.substring(dot)}'
               : '${f.name} (edited)';
           final out = await service.uniquePath(f.parentPath, name);
-          await File(out).writeAsString(result, flush: true);
+          await SafeWrite.text(out, result);
           folder = f.parentPath;
         }
         changed++;

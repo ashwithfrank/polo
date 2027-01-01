@@ -8,6 +8,7 @@ import '../services/media_service.dart';
 import '../services/output_location.dart';
 import '../widgets/confirm_stop.dart';
 import '../widgets/pdf_result.dart';
+import '../services/safe_write.dart';
 
 enum MediaJob {
   compressVideo('Compress video', Icons.compress),
@@ -74,16 +75,16 @@ class _MediaConvertScreenState extends State<MediaConvertScreen> {
       final dir = await OutputLocation.resolve(item.parentPath, OutputKind.media);
       final name = _audio ? '$base.m4a' : '$base (compressed).mp4';
       out = await FileService().uniquePath(dir, name);
-      await MediaService.convert(
+      await SafeWrite.file(out, (temp) => MediaService.convert(
         input: item.path,
-        output: out,
+        output: temp,
         audioOnly: _audio,
         height: _audio ? null : _height,
         videoKbps: _audio ? null : _kbps,
         onProgress: (p) {
           if (mounted) setState(() => _percent = p);
         },
-      );
+      ));
       final newSize = await File(out).length();
       OutputLocation.announce(out);
       if (!mounted) return;

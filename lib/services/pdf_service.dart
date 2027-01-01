@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'file_service.dart';
 import './output_location.dart';
+import 'safe_write.dart';
 
 enum PdfPageMode { a4, a5, letter, fit }
 
@@ -111,5 +112,6 @@ Future<void> _buildPdf(
     );
   }
 
-  File(outPath).writeAsBytesSync(await doc.save());
+  final bytes = await doc.save();
+  SafeWrite.fileSync(outPath, (temp) => File(temp).writeAsBytesSync(bytes, flush: true));
 }

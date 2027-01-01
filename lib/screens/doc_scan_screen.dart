@@ -8,6 +8,7 @@ import '../services/file_service.dart';
 import '../widgets/pdf_result.dart';
 import '../widgets/polo_message.dart';
 import '../services/output_location.dart';
+import '../services/safe_write.dart';
 
 /// "file:///a/b.pdf" and "/a/b.pdf" both become "/a/b.pdf".
 String _toPath(String uri) => uri.startsWith('file:') ? Uri.parse(uri).toFilePath() : uri;
@@ -105,7 +106,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
         final dir = await OutputLocation.resolve('$root/Documents/Scans', OutputKind.scans, fromScratch: true);
         await Directory(dir).create(recursive: true);
         pdfOut = await files.uniquePath(dir, '$name.pdf');
-        await File(widget.pdfPath!).copy(pdfOut);
+        await SafeWrite.copy(widget.pdfPath!, pdfOut);
       }
       if (_asPictures && widget.pages.isNotEmpty) {
         final dir = await OutputLocation.resolve('$root/Pictures/Scans', OutputKind.scans, fromScratch: true);
@@ -113,7 +114,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
         for (var i = 0; i < widget.pages.length; i++) {
           final suffix = widget.pages.length == 1 ? '' : ' - ${i + 1}';
           final out = await files.uniquePath(dir, '$name$suffix.jpg');
-          await File(widget.pages[i]).copy(out);
+          await SafeWrite.copy(widget.pages[i], out);
           OutputLocation.announce(out);
           pictures++;
         }

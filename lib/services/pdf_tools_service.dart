@@ -7,6 +7,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import 'file_service.dart';
 import './output_location.dart';
+import 'safe_write.dart';
 
 /// Merging, splitting, rotating and converting PDFs. Everything stays on the
 /// device. The PDF engine is the same one the PDF viewer uses.
@@ -50,7 +51,7 @@ class PdfToolsService {
   Future<String> _save(PdfDocument doc, String dir, String fileName) async {
     final bytes = await doc.encodePdf();
     final outPath = await _files.uniquePath(await OutputLocation.resolve(dir, OutputKind.documents), fileName);
-    await File(outPath).writeAsBytes(bytes, flush: true);
+    await SafeWrite.bytes(outPath, bytes);
     return outPath;
   }
 
@@ -110,7 +111,7 @@ class PdfToolsService {
           final bytes = await out.encodePdf();
           final pad = groups.length.toString().length;
           final name = '$filePrefix ${(i + 1).toString().padLeft(pad, '0')}.pdf';
-          await File('$folder/$name').writeAsBytes(bytes, flush: true);
+          await SafeWrite.bytes('$folder/$name', bytes);
         } finally {
           await out.dispose();
         }
@@ -204,7 +205,7 @@ class PdfToolsService {
           () => jpg ? img.encodeJpg(image, quality: 90) : img.encodePng(image),
         );
         final file = '$base page ${n.toString().padLeft(pad, '0')}.${jpg ? 'jpg' : 'png'}';
-        await File('$folder/$file').writeAsBytes(bytes, flush: true);
+        await SafeWrite.bytes('$folder/$file', bytes);
         OutputLocation.announce('$folder/$file');
         onProgress?.call(i + 1, pages.length);
       }
@@ -249,7 +250,7 @@ class PdfToolsService {
       throw const FormatException('No text found. This PDF may be scanned pictures');
     }
     final outPath = await _files.uniquePath(await OutputLocation.resolve(dir, OutputKind.documents), '$base.txt');
-    await File(outPath).writeAsString(buffer.toString(), flush: true);
+    await SafeWrite.text(outPath, buffer.toString());
     return (path: outPath, pages: pages, characters: buffer.length);
   }
 }

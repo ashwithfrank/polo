@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'safe_write.dart';
 
 // Reading and removing the hidden data inside pictures (EXIF: camera, date,
 // GPS location and so on). Everything here works on the file's bytes directly,
@@ -481,7 +482,7 @@ Future<StripResult> stripMetadataFile(String path, String outPath) {
     if (cleaned == null) {
       throw const FormatException("This file can't be cleaned. Try JPG, PNG or WebP");
     }
-    File(outPath).writeAsBytesSync(cleaned, flush: true);
+    SafeWrite.fileSync(outPath, (temp) => File(temp).writeAsBytesSync(cleaned, flush: true));
     return StripResult(path: outPath, before: bytes.length, after: cleaned.length);
   });
 }

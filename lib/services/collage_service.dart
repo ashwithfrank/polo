@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import '../models/file_item.dart';
 import 'file_service.dart';
 import 'output_location.dart';
+import 'safe_write.dart';
 
 enum CollageLayout {
   grid('Grid'),
@@ -46,7 +47,7 @@ class CollageService {
     );
     final dir = await OutputLocation.resolve(pictures.first.parentPath, OutputKind.images);
     final out = await _files.uniquePath(dir, 'Collage.${png ? 'png' : 'jpg'}');
-    await File(out).writeAsBytes(bytes, flush: true);
+    await SafeWrite.bytes(out, bytes);
     OutputLocation.announce(out);
     return out;
   }

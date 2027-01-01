@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import 'file_service.dart';
+import 'safe_write.dart';
 
 /// One locked file, as shown in the vault list.
 class VaultEntry {
@@ -168,9 +169,11 @@ class VaultService {
   static Future<String?> restore(Uint8List key, VaultEntry entry, String destPath) async {
     final from = entry.path;
     final name = entry.name;
+    final temp = SafeWrite.tempFor(destPath);
     final error = await Isolate.run(() async {
       try {
-        await _decrypt(key, from, destPath);
+        await _decrypt(key, from, temp);
+        await File(temp).rename(destPath);
         return null;
       } on FormatException catch (e) {
         return e.message;
@@ -180,7 +183,7 @@ class VaultService {
     });
     if (error != null) {
       try {
-        await File(destPath).delete();
+        await File(temp).delete();
       } catch (_) {}
     }
     return error;

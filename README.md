@@ -42,6 +42,9 @@ OGG and H.265 appear only on phones that support them. A compressed PDF is saved
 - Accent colours, customizable Home (reorder or hide sections), quick-access folders
 - Settings for where tools save results (next to the original or in a Polo folder), vibration (with strength), animations, share Polo, rate Polo and send feedback
 
+## Safe saving
+Copying, pasting and saving go through a hidden temporary file that is renamed only when it is complete, so a failed or cancelled job doesn't leave a half-written file, and Find and replace keeps the original until the new version is ready.
+
 ## Where results are saved
 By default, edits stay next to the original file. Things made from scratch (scans, QR codes, text read from a picture) go to the `Polo` folder, in `Images`, `Documents`, `Scans`, `QR codes`, `Archives` or `Media`. You can change this in Settings.
 

@@ -11,6 +11,7 @@ import '../services/pdf_stamp_service.dart';
 import '../services/pdf_tools_service.dart';
 import '../widgets/pdf_page_preview.dart';
 import '../widgets/pdf_result.dart';
+import '../services/safe_write.dart';
 
 enum StampMode { watermark, pageNumbers }
 
@@ -202,7 +203,7 @@ class _PdfStampScreenState extends State<PdfStampScreen> {
         dir,
         _watermark ? '$base (watermarked).pdf' : '$base (numbered).pdf',
       );
-      await _stampTo(out);
+      await SafeWrite.file(out, _stampTo);
       if (!mounted) return;
       setState(() => _savedPath = out);
       try {

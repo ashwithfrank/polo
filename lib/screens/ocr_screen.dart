@@ -12,6 +12,7 @@ import '../widgets/pdf_result.dart';
 import '../widgets/polo_message.dart';
 import 'pick_files_screen.dart';
 import '../services/output_location.dart';
+import '../services/safe_write.dart';
 
 /// Asks where the picture comes from, then opens the reader.
 Future<void> startOcr(BuildContext context) async {
@@ -141,7 +142,7 @@ class _OcrScreenState extends State<OcrScreen> {
       await Directory(dir).create(recursive: true);
       final name = widget.path.split('/').last;
       final path = await FileService().uniquePath(dir, '${baseName(name)} (text).txt');
-      await File(path).writeAsString(_text.text, flush: true);
+      await SafeWrite.text(path, _text.text);
       if (mounted) setState(() => _savedAs = path);
     } catch (_) {
       if (mounted) showPoloMessage(context, "Couldn't save the text");

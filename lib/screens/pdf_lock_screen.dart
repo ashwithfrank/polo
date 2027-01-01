@@ -5,6 +5,7 @@ import '../services/file_service.dart';
 import '../services/output_location.dart';
 import '../services/pdf_lock_service.dart';
 import '../widgets/pdf_result.dart';
+import '../services/safe_write.dart';
 
 /// Puts a password on a PDF, or takes the password off one that has it.
 class PdfLockScreen extends StatefulWidget {
@@ -70,9 +71,9 @@ class _PdfLockScreenState extends State<PdfLockScreen> {
       final out = await FileService()
           .uniquePath(dir, unlock ? '$base (unlocked).pdf' : '$base (locked).pdf');
       if (unlock) {
-        await PdfLockService.unlock(item.path, out, pw);
+        await SafeWrite.file(out, (temp) => PdfLockService.unlock(item.path, temp, pw));
       } else {
-        await PdfLockService.lock(item.path, out, pw);
+        await SafeWrite.file(out, (temp) => PdfLockService.lock(item.path, temp, pw));
       }
       if (!mounted) return;
       setState(() => _savedPath = out);

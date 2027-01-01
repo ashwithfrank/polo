@@ -9,6 +9,7 @@ import '../models/file_item.dart';
 import 'convert_service.dart';
 import 'file_service.dart';
 import './output_location.dart';
+import 'safe_write.dart';
 
 /// What to do to a picture. Turns are clockwise quarter turns. The crop is
 /// given as fractions (0 to 1) of the picture AFTER turning and flipping.
@@ -73,7 +74,7 @@ class EditImageService {
       );
     }
 
-    await File(outPath).writeAsBytes(bytes, flush: true);
+    await SafeWrite.bytes(outPath, bytes);
     OutputLocation.announce(outPath);
     return ConvertResult(path: outPath, bytes: bytes.length);
   }

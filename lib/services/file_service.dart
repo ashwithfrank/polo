@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../models/file_item.dart';
+import 'safe_write.dart';
 
 enum SortBy { name, date, size }
 
@@ -97,9 +98,9 @@ class FileService {
 
   Future<void> _copyTo(FileItem item, String target) async {
     if (item.isDirectory) {
-      await _copyDir(Directory(item.path), target);
+      await SafeWrite.folder(target, (temp) => _copyDir(Directory(item.path), temp));
     } else {
-      await File(item.path).copy(target);
+      await SafeWrite.copy(item.path, target);
     }
   }
 
