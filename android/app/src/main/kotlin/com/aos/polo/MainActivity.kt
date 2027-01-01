@@ -169,6 +169,33 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        // Text to PDF, drawn with the phone's fonts so every language works.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/textpdf")
+            .setMethodCallHandler { call, result ->
+                val output = call.argument<String>("output")
+                val blocks = call.argument<List<Any>>("blocks")
+                if (call.method != "create" || output == null || blocks == null) {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                executor.execute {
+                    try {
+                        TextPdf.create(
+                            blocks, output,
+                            call.argument<Number>("width")!!.toInt(),
+                            call.argument<Number>("height")!!.toInt(),
+                            call.argument<Number>("size")!!.toFloat()
+                        )
+                        runOnUiThread { result.success(null) }
+                    } catch (e: OutOfMemoryError) {
+                        runOnUiThread { result.error("too_long", "Too long", null) }
+                    } catch (e: Throwable) {
+                        val code = if (e.message == "too_long") "too_long" else "failed"
+                        runOnUiThread { result.error(code, e.message, null) }
+                    }
+                }
+            }
+
         // Making a PDF smaller.
         val compressChannel =
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.aos.polo/pdfcompress")

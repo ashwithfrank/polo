@@ -282,7 +282,7 @@ class _PdfStampScreenState extends State<PdfStampScreen> {
               value: _opacity,
               onChanged: locked ? null : (v) => _changed(() => _opacity = v),
             ),
-            Text('Drawn in grey in the middle of every page. English letters only.', style: muted),
+            Text('Drawn in grey in the middle of every page. Any language your phone can show.', style: muted),
           ] else ...[
             Text('Style', style: title),
             const SizedBox(height: 8),

@@ -43,15 +43,8 @@ class _TextToPdfScreenState extends State<TextToPdfScreen> {
   String? _nameError;
   String? _error;
   String? _saved;
-  int _skipped = 0;
 
   String get _dir => widget.dir ?? '${FileService.rootPath}/Documents';
-
-  String _savedText(String path) {
-    final name = path.split('/').last;
-    if (_skipped == 0) return 'Saved as $name';
-    return 'Saved as $name\n$_skipped characters could not be drawn and show as "?"';
-  }
 
   @override
   void dispose() {
@@ -81,7 +74,7 @@ class _TextToPdfScreenState extends State<TextToPdfScreen> {
       _nameError = null;
     });
 
-    TextPdfResult? result;
+    String? result;
     String? error;
     try {
       result = await runWithProgress(context, 'Creating PDF…', () async {
@@ -103,8 +96,7 @@ class _TextToPdfScreenState extends State<TextToPdfScreen> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _saved = result?.path;
-      _skipped = result?.skipped ?? 0;
+      _saved = result;
       _error = error;
     });
   }
@@ -123,7 +115,7 @@ class _TextToPdfScreenState extends State<TextToPdfScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (saved != null) ...[
-            SavedBanner(text: _savedText(saved)),
+            SavedBanner(text: 'Saved as ${saved.split('/').last}'),
             const SizedBox(height: 16),
           ],
           TextField(
@@ -210,8 +202,7 @@ class _TextToPdfScreenState extends State<TextToPdfScreen> {
           ],
           const SizedBox(height: 12),
           Text(
-            'Works best with English and other Latin-alphabet text. '
-                'Other scripts (such as Hindi, Chinese or emoji) can\'t be drawn yet.',
+            'Uses your phone\'s fonts, so Kannada, Hindi and other languages work.',
             style: muted,
           ),
         ],
