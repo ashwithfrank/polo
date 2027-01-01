@@ -40,6 +40,7 @@ OGG and H.265 appear only on phones that support them. A compressed PDF is saved
 - Orange and cream Material 3 design with light, dark and True black themes
 - Settings laid out in labelled panels with rocker switches
 - Short messages drop in from the top, so they never cover the action buttons
+- Clean folder header in Browse (up button, folder name and path) with a floating button for new files and folders
 - Accent colours, customizable Home (reorder or hide sections), quick-access folders
 - Settings for where tools save results (next to the original or in a Polo folder), vibration (with strength), animations, share Polo, rate Polo and send feedback
 

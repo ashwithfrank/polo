@@ -58,7 +58,6 @@ class BrowseScreen extends StatefulWidget {
 class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver {
   final _service = FileService();
   late final _archive = ArchiveService(_service);
-  final _crumbScroll = ScrollController();
   final _listScroll = ScrollController();
 
   bool? _granted;
@@ -94,7 +93,6 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     widget.jumpTo?.removeListener(_onJump);
     widget.settings.removeListener(_onSettings);
-    _crumbScroll.dispose();
     _listScroll.dispose();
     super.dispose();
   }
@@ -193,20 +191,11 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
         _loading = false;
       });
     }
-    _scrollCrumbsToEnd();
   }
 
   void _goUp() {
     if (_atRoot) return;
     _load(Directory(_path).parent.path);
-  }
-
-  void _scrollCrumbsToEnd() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_crumbScroll.hasClients) {
-        _crumbScroll.jumpTo(_crumbScroll.position.maxScrollExtent);
-      }
-    });
   }
 
   // ---------------------------------------------------------------------------
@@ -736,7 +725,25 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
       child: Column(
         children: [
           _selecting ? _buildSelectionBar(context) : _buildToolbar(context),
-          Expanded(child: _buildBody(context)),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(child: _buildBody(context)),
+                // Out of the way while files are selected or waiting to be pasted.
+                if (!_selecting && _clipboard.isEmpty && _error == null)
+                  Positioned(
+                    right: 16,
+                    bottom: 16,
+                    child: FloatingActionButton(
+                      heroTag: null,
+                      tooltip: 'New file or folder',
+                      onPressed: _createNew,
+                      child: const Icon(Icons.add),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           if (_selecting)
             _buildActionBar(context)
           else if (_clipboard.isNotEmpty)
@@ -773,36 +780,75 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
     );
   }
 
+  /// Up (or the phone, at the top), the folder's name with its path, view and sort.
   Widget _buildToolbar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final crumbs = _crumbs();
+    final parents = crumbs.sublist(0, crumbs.length - 1);
+    // Only the nearest two parents are written out; the menu has them all.
+    final trail = [
+      if (parents.length > 2) '…',
+      for (final c in parents.skip(parents.length > 2 ? parents.length - 2 : 0)) c.label,
+    ].join(' / ');
+
+    final title = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            crumbs.last.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (parents.isNotEmpty)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    trail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6)),
+                  ),
+                ),
+                Icon(Icons.arrow_drop_down, size: 18, color: scheme.primary),
+              ],
+            ),
+        ],
+      ),
+    );
 
     return Row(
       children: [
-        Expanded(
-          child: SingleChildScrollView(
-            controller: _crumbScroll,
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                for (var i = 0; i < crumbs.length; i++) ...[
-                  if (i > 0)
-                    Icon(Icons.chevron_right, size: 18, color: scheme.onSurface.withValues(alpha: 0.5)),
-                  _Crumb(
-                    label: crumbs[i].label,
-                    isLast: i == crumbs.length - 1,
-                    onTap: () => _load(crumbs[i].path),
-                  ),
-                ],
-              ],
-            ),
-          ),
+        const SizedBox(width: 4),
+        SizedBox(
+          width: 48,
+          height: 52,
+          child: _atRoot
+              ? Icon(Icons.smartphone, color: scheme.primary)
+              : IconButton(
+                  tooltip: 'Up one folder',
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: _goUp,
+                ),
         ),
-        IconButton(
-          tooltip: 'New file or folder',
-          icon: const Icon(Icons.add),
-          onPressed: _createNew,
+        Expanded(
+          child: parents.isEmpty
+              ? title
+              : PopupMenuButton<String>(
+                  tooltip: 'Jump to a parent folder',
+                  position: PopupMenuPosition.under,
+                  onSelected: _load,
+                  itemBuilder: (_) => [
+                    for (final c in parents.reversed)
+                      PopupMenuItem(value: c.path, child: Text(c.label)),
+                  ],
+                  child: title,
+                ),
         ),
         IconButton(
           tooltip: widget.settings.gridView ? 'List view' : 'Grid view',
@@ -871,7 +917,7 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
       onRefresh: () => _load(_path, showSpinner: false),
       child: widget.settings.gridView
           ? GridView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 130,
                 mainAxisSpacing: 10,
@@ -895,7 +941,7 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
             )
           : ListView.builder(
         controller: _listScroll,
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: 88),
         itemCount: _items.length,
         itemBuilder: (context, i) {
           final item = _items[i];
@@ -999,33 +1045,6 @@ class _ActionButton extends StatelessWidget {
               const SizedBox(height: 2),
               Text(label, style: TextStyle(fontSize: 11, color: fg)),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Crumb extends StatelessWidget {
-  const _Crumb({required this.label, required this.isLast, required this.onTap});
-
-  final String label;
-  final bool isLast;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: isLast ? null : onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontWeight: isLast ? FontWeight.w600 : FontWeight.w400,
-            color: isLast ? scheme.onSurface : scheme.primary,
           ),
         ),
       ),
