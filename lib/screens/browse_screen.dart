@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../widgets/motion.dart';
 import '../widgets/extract_zip.dart';
 import 'dart:io';
 
@@ -65,6 +67,16 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
   List<FileItem> _items = const [];
   bool _loading = false;
   String? _error;
+
+  // For the animations: which visit is on screen and which way it arrived
+  // (1 forward, -1 back, 0 just fade).
+  String? _shownPath;
+  int _visit = 0;
+  int _direction = 0;
+  int _request = 0;
+  bool _opening = false;
+  late bool _lastGrid = widget.settings.gridView;
+
   SortBy get _sortBy => widget.settings.sortBy;
   bool get _showHidden => widget.settings.showHidden;
   late SortBy _lastSort = _sortBy;
@@ -102,6 +114,11 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
     final changed = _lastSort != _sortBy || _lastHidden != _showHidden;
     _lastSort = _sortBy;
     _lastHidden = _showHidden;
+    if (_lastGrid != widget.settings.gridView) {
+      _lastGrid = widget.settings.gridView;
+      _direction = 0;
+      _visit++; // fades the new layout in
+    }
     if (changed && _granted == true) {
       _load(_path, showSpinner: false);
     } else if (mounted) {
@@ -169,28 +186,46 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
   }
 
   Future<void> _load(String path, {bool showSpinner = true}) async {
-    if (showSpinner) setState(() => _loading = true);
-    try {
-      final items = await _service.list(path, sortBy: _sortBy, showHidden: _showHidden);
-      if (!mounted) return;
-      final keep = items.map((i) => i.path).toSet();
-      setState(() {
-        _path = path;
-        _items = items;
-        _selected.removeWhere((p) => !keep.contains(p));
-        _error = null;
-        _loading = false;
-      });
-    } on FileSystemException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _path = path;
-        _items = const [];
-        _selected.clear();
-        _error = e.osError?.message ?? e.message;
-        _loading = false;
+    final request = ++_request;
+    // The old list stays up while the next one loads. A spinner only appears
+    // if that takes a while, so quick folders don't flash.
+    Timer? slow;
+    if (showSpinner) {
+      setState(() => _opening = true);
+      slow = Timer(const Duration(milliseconds: 250), () {
+        if (mounted && request == _request) setState(() => _loading = true);
       });
     }
+
+    var items = const <FileItem>[];
+    String? error;
+    try {
+      items = await _service.list(path, sortBy: _sortBy, showHidden: _showHidden);
+    } on FileSystemException catch (e) {
+      error = e.osError?.message ?? e.message;
+    } catch (_) {
+      error = "Couldn't read this folder";
+    } finally {
+      slow?.cancel();
+    }
+    // Another folder was asked for in the meantime.
+    if (!mounted || request != _request) return;
+
+    final keep = items.map((i) => i.path).toSet();
+    setState(() {
+      final from = _shownPath;
+      if (from != path) {
+        _direction = from == null ? 0 : (from.startsWith('$path/') ? -1 : 1);
+        _visit++;
+        _shownPath = path;
+      }
+      _path = path;
+      _items = items;
+      _selected.removeWhere((p) => !keep.contains(p));
+      _error = error;
+      _loading = false;
+      _opening = false;
+    });
   }
 
   void _goUp() {
@@ -724,32 +759,88 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
       },
       child: Column(
         children: [
-          _selecting ? _buildSelectionBar(context) : _buildToolbar(context),
+          AnimatedSwitcher(
+            duration: motion(context, 180),
+            child: ConstrainedBox(
+              key: ValueKey(_selecting),
+              constraints: const BoxConstraints(minHeight: 56),
+              child: _selecting ? _buildSelectionBar(context) : _buildToolbar(context),
+            ),
+          ),
           Expanded(
             child: Stack(
               children: [
-                Positioned.fill(child: _buildBody(context)),
+                Positioned.fill(
+                  child: IgnorePointer(ignoring: _opening, child: _buildBody(context)),
+                ),
                 // Out of the way while files are selected or waiting to be pasted.
-                if (!_selecting && _clipboard.isEmpty && _error == null)
-                  Positioned(
-                    right: 16,
-                    bottom: 16,
-                    child: FloatingActionButton(
-                      heroTag: null,
-                      tooltip: 'New file or folder',
-                      onPressed: _createNew,
-                      child: const Icon(Icons.add),
-                    ),
-                  ),
+                Positioned(
+                  right: 16,
+                  bottom: 16,
+                  child: _buildAddButton(context),
+                ),
               ],
             ),
           ),
-          if (_selecting)
-            _buildActionBar(context)
-          else if (_clipboard.isNotEmpty)
-            _buildPasteBar(context),
+          _buildBottomBar(context),
         ],
       ),
+    );
+  }
+
+  Widget _buildAddButton(BuildContext context) {
+    final show = !_selecting && _clipboard.isEmpty && _error == null;
+    return IgnorePointer(
+      ignoring: !show,
+      child: ExcludeSemantics(
+        excluding: !show,
+        child: AnimatedScale(
+          scale: show ? 1 : 0,
+          duration: motion(context, 180),
+          curve: Curves.easeOutCubic,
+          child: FloatingActionButton(
+            heroTag: null,
+            tooltip: 'New file or folder',
+            onPressed: _createNew,
+            child: const Icon(Icons.add),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The selection or paste bar, sliding up from behind the navigation bar.
+  Widget _buildBottomBar(BuildContext context) {
+    final Widget bar;
+    if (_selecting) {
+      bar = KeyedSubtree(key: const ValueKey('actions'), child: _buildActionBar(context));
+    } else if (_clipboard.isNotEmpty) {
+      bar = KeyedSubtree(key: const ValueKey('paste'), child: _buildPasteBar(context));
+    } else {
+      bar = const SizedBox(key: ValueKey('none'), width: double.infinity);
+    }
+    return AnimatedSwitcher(
+      duration: motion(context, 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) => AnimatedBuilder(
+        animation: animation,
+        // A bar on its way out can't be tapped.
+        builder: (_, inner) => IgnorePointer(
+          ignoring: animation.status == AnimationStatus.reverse,
+          child: inner,
+        ),
+        child: SizeTransition(
+          sizeFactor: animation,
+          alignment: Alignment.topCenter,
+          child: child,
+        ),
+      ),
+      child: bar,
     );
   }
 
@@ -886,6 +977,7 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
+    if (_shownPath == null) return const SizedBox.shrink();
     if (_error != null) {
       return _Message(
         icon: Icons.lock_outline,
@@ -902,6 +994,14 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
         body: 'Files you add here will show up in this list.',
       );
     }
+    return _FolderEntrance(
+      key: ValueKey(_visit),
+      direction: _direction,
+      builder: (context, entrance) => _buildFiles(context, entrance),
+    );
+  }
+
+  Widget _buildFiles(BuildContext context, Animation<double> entrance) {
     return DragSelectArea(
       order: [for (final i in _items) i.path],
       selected: _selected,
@@ -928,13 +1028,17 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
               controller: _listScroll,
               itemBuilder: (context, i) {
                 final item = _items[i];
-                return DragSelectItem(
-                  path: item.path,
-                  child: FileGridTile(
-                    item: item,
-                    selected: _selected.contains(item.path),
-                    onTap: () => _onTap(item),
-                    onMore: _selecting ? null : () => _quick(item),
+                return _Stagger(
+                  animation: entrance,
+                  index: i,
+                  child: DragSelectItem(
+                    path: item.path,
+                    child: FileGridTile(
+                      item: item,
+                      selected: _selected.contains(item.path),
+                      onTap: () => _onTap(item),
+                      onMore: _selecting ? null : () => _quick(item),
+                    ),
                   ),
                 );
               },
@@ -945,13 +1049,19 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
         itemCount: _items.length,
         itemBuilder: (context, i) {
           final item = _items[i];
-          return DragSelectItem(
-            path: item.path,
-            child: FileTile(
-              item: item,
-              selected: _selected.contains(item.path),
-              onTap: () => _onTap(item),
-              onMore: _selecting ? null : () => _quick(item),
+          return _Stagger(
+            animation: entrance,
+            index: i,
+            child: DragSelectItem(
+              path: item.path,
+              child: PressScale(
+                child: FileTile(
+                  item: item,
+                  selected: _selected.contains(item.path),
+                  onTap: () => _onTap(item),
+                  onMore: _selecting ? null : () => _quick(item),
+                ),
+              ),
             ),
           );
         },
@@ -1011,6 +1121,86 @@ class _BrowseScreenState extends State<BrowseScreen> with WidgetsBindingObserver
             FilledButton(onPressed: _paste, child: const Text('Paste here')),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Brings a newly opened folder in from the side it came from.
+class _FolderEntrance extends StatefulWidget {
+  const _FolderEntrance({super.key, required this.direction, required this.builder});
+
+  final int direction;
+  final Widget Function(BuildContext context, Animation<double> entrance) builder;
+
+  @override
+  State<_FolderEntrance> createState() => _FolderEntranceState();
+}
+
+class _FolderEntranceState extends State<_FolderEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (reduceMotion(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _controller.drive(
+        Tween<double>(begin: 0.2, end: 1).chain(CurveTween(curve: Curves.easeOut)),
+      ),
+      child: SlideTransition(
+        position: _controller.drive(
+          Tween<Offset>(begin: Offset(0.08 * widget.direction, 0), end: Offset.zero)
+              .chain(CurveTween(curve: Curves.easeOutCubic)),
+        ),
+        child: widget.builder(context, _controller),
+      ),
+    );
+  }
+}
+
+/// Lets the first few items of a folder arrive one after another. Items built
+/// later, by scrolling, are already in place.
+class _Stagger extends StatelessWidget {
+  const _Stagger({required this.animation, required this.index, required this.child});
+
+  final Animation<double> animation;
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (index >= 10) return child;
+    final step = CurveTween(
+      curve: Interval(index * 0.05, 0.55 + index * 0.05, curve: Curves.easeOutCubic),
+    );
+    return FadeTransition(
+      opacity: animation.drive(step),
+      child: SlideTransition(
+        position: animation.drive(
+          Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).chain(step),
+        ),
+        child: child,
       ),
     );
   }
